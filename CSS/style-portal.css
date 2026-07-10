@@ -1,0 +1,63 @@
+/* =========================================================================
+   MÉTODO FALA — ESTILIZAÇÃO COMPLEMENTAR DO PORTAL
+   ========================================================================= */
+
+/* 1. CONFIGURAÇÕES BASE */
+html, body {
+    height: 100%;
+    background-color: #F7F4EE; /* alabaster */
+    color: #202B33; /* darkSlate */
+    font-family: 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 2. CUSTOMIZAÇÃO COORDENADA DA BARRA DE ROLAGEM (Scrollbar) */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #E8E2D5; /* softSand */
+    border-radius: 10px;
+    transition: background 0.3s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(32, 43, 51, 0.3); /* darkSlate com opacidade */
+}
+
+/* 3. ENGENHARIA DE ANIMAÇÕES (Micro-interações Premium) */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fadeIn {
+    animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 4. COMPONENTES CUSTOMIZADOS (Efeito Hover nos Botões do Chat e Cards) */
+.option-card, .chat-contact-btn {
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.option-card:hover, .chat-contact-btn:hover {
+    transform: translateX(6px);
+}
+
+/* Força quebras de linha corretas nos balões de chat */
+.break-words {
+    word-break: break-word;
+    overflow-wrap: break-word;
+}

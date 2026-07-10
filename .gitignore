@@ -1,0 +1,14 @@
+# 🔒 Isolamento de Credenciais de Ambiente
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+
+# Pastas de build e dependências
+node_modules/
+dist/
+
+
+#

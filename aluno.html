@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-alabaster">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal do Aluno — Método FALA</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        deepBlue: '#0B2230',
+                        alabaster: '#F7F4EE',
+                        terracotta: '#D95A36',
+                        darkSlate: '#202B33',
+                        softSand: '#E8E2D5',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        montserrat: ['Montserrat', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-alabaster font-sans text-darkSlate min-h-screen flex flex-col pb-16 md:pb-0 select-none">
+
+    <header class="w-full bg-deepBlue text-alabaster h-14 px-4 md:px-8 flex items-center justify-between shadow-md relative z-30 select-none">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-terracotta text-white flex items-center justify-center font-montserrat font-black text-sm border border-terracotta/30">
+                F
+            </div>
+            <div class="flex flex-col">
+                <span class="font-montserrat text-[10px] font-black tracking-widest text-terracotta uppercase leading-none">Método FALA</span>
+                <span class="text-[8px] font-bold tracking-wider text-softSand/40 uppercase mt-0.5">Ambiente Imersivo de Estudos</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="relative">
+                <button id="btn-dropdown-sininho-notificacoes" class="bg-transparent border-none text-softSand/80 hover:text-white transition-colors cursor-pointer relative p-1.5 rounded-lg flex items-center justify-center">
+                    <i class="ph ph-bell-bold text-lg"></i>
+                    <span id="badge-contador-notificacoes-ativas" class="hidden absolute top-1 right-1 bg-terracotta text-white font-mono font-black text-[7px] w-3.5 h-3.5 rounded-full flex items-center justify-center border border-deepBlue">0</span>
+                </button>
+                
+                <div id="dropdown-sininho-container" class="hidden absolute right-0 mt-2 w-72 bg-white border border-softSand rounded-2xl shadow-2xl p-3 z-50 animate-fadeIn flex flex-col gap-2">
+                    <div class="flex items-center justify-between border-b border-softSand/60 pb-2">
+                        <span class="text-[9px] font-black uppercase tracking-wider text-deepBlue">Alertas de Evolução</span>
+                        <button onclick="limparNotificacoesAluno()" class="text-[8px] font-black uppercase tracking-wide text-terracotta bg-transparent border-none hover:underline cursor-pointer">Limpar Tudo</button>
+                    </div>
+                    <div id="lista-notificacoes-display-dropdown" class="flex flex-col gap-1.5 max-h-48 overflow-y-auto pr-1">
+                        </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 bg-darkSlate/40 border border-softSand/5 px-2.5 py-1 rounded-xl">
+                <div class="w-7 h-7 rounded-lg bg-terracotta/10 border border-terracotta/30 text-terracotta flex items-center justify-center font-montserrat font-bold text-xs uppercase select-none" id="avatar-inicial-aluno">
+                    U
+                </div>
+                <div class="hidden md:flex flex-col min-w-0">
+                    <span id="display-nome-aluno-perfil-top" class="text-[10px] font-black uppercase text-alabaster truncate max-w-[100px]">Carregando...</span>
+                    <span id="display-email-aluno-perfil-top" class="text-[8px] font-medium text-softSand/40 truncate max-w-[100px]">sincronizando...</span>
+                </div>
+                <button onclick="deslogarPortalAluno()" class="bg-transparent border-none text-softSand/40 hover:text-rose-400 p-1 rounded transition-colors cursor-pointer ml-1 flex items-center justify-center">
+                    <i class="ph ph-power-bold text-sm"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 flex flex-col md:flex-row gap-6 overflow-hidden">
+        
+        <nav class="hidden md:flex flex-col gap-1.5 w-[200px] shrink-0">
+            <button onclick="alternarAbaAluno('materiais')" id="btn-nav-desk-materiais" class="w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-3 bg-deepBlue text-white shadow-md border-none cursor-pointer">
+                <i class="ph ph-folder-open-bold text-base"></i> Linha do Tempo
+            </button>
+            <button onclick="alternarAbaAluno('tarefas')" id="btn-nav-desk-tarefas" class="w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-3 text-darkSlate/60 hover:text-deepBlue hover:bg-white border-none bg-transparent cursor-pointer">
+                <i class="ph ph-list-checks-bold text-base"></i> Entregas & Missões
+            </button>
+            <button onclick="alternarAbaAluno('chat')" id="btn-nav-desk-chat" class="w-full text-left px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-3 text-darkSlate/60 hover:text-deepBlue hover:bg-white border-none bg-transparent cursor-pointer">
+                <i class="ph ph-envelope-simple-bold text-base"></i> Suporte Privado
+            </button>
+
+            <div class="mt-auto bg-white border border-softSand/80 rounded-2xl p-3.5 shadow-3xs space-y-3">
+                <div class="border-b border-softSand/40 pb-2 flex flex-col">
+                    <span class="text-[8px] font-black uppercase tracking-widest text-darkSlate/40">Ficha Metrológica</span>
+                    <span class="text-[10px] font-black uppercase text-deepBlue mt-0.5">Método FALA</span>
+                </div>
+                
+                <div class="flex items-center justify-between text-xs font-bold">
+                    <span class="text-darkSlate/50 uppercase text-[9px]">Sessões Concluídas</span>
+                    <span id="display-aulas-concluidas-contador-sidebar" class="font-mono text-deepBlue bg-alabaster px-2 py-0.5 rounded border border-softSand">0</span>
+                </div>
+                
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span class="text-darkSlate/50 uppercase text-[9px]">Créditos Reposição</span>
+                        <span id="display-creditos-reposicao-contador-sidebar" class="font-mono text-terracotta bg-terracotta/5 px-2 py-0.5 rounded border border-terracotta/10 font-black">0</span>
+                    </div>
+                    <button onclick="registrarFaltaAlunoVoluntaria()" class="w-full bg-alabaster hover:bg-softSand text-darkSlate font-bold text-[8px] uppercase tracking-wider py-2 rounded-xl border border-softSand transition-colors cursor-pointer">
+                        <i class="ph ph-calendar-x mr-0.5 align-middle"></i> Notificar Ausência
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="flex-1 overflow-y-auto min-w-0 relative">
+            
+            <section id="secao-aba-aluno-materiais" class="space-y-4 block">
+                <div id="card-destaque-material-recente-container" class="w-full bg-gradient-to-br from-deepBlue to-darkSlate text-alabaster border border-white/5 rounded-3xl p-5 md:p-6 shadow-xl relative overflow-hidden flex flex-col md:flex-row gap-5 items-start md:items-center">
+                    <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-terracotta/10 rounded-full blur-2xl pointer-events-none"></div>
+                    <div class="flex-1 space-y-2 min-w-0">
+                        <div class="inline-flex items-center gap-1 px-2 py-0.5 bg-terracotta text-white font-montserrat font-black text-[8px] uppercase tracking-widest rounded-md border border-white/10 shadow-sm animate-pulse">
+                            DIRETRIZ ATIVA ATUAL
+                        </div>
+                        <h2 id="titulo-destaque-material-didatico" class="font-montserrat text-base font-black uppercase tracking-wide text-alabaster truncate">Carregando diretriz andragógica...</h2>
+                        <p class="text-[11px] text-softSand/60 font-medium leading-relaxed max-w-xl">
+                            Esta é a sua última trilha estruturada de conteúdo. Acesse o artefato imersivo abaixo para realizar a sua imersão executiva corporativa semanal.
+                        </p>
+                    </div>
+                    <div id="container-botao-destaque-material-action" class="shrink-0 w-full md:w-auto flex flex-col sm:flex-row gap-3">
+                        </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="border-b border-softSand/60 pb-1.5 select-none">
+                        <h3 class="font-montserrat text-[10px] font-black uppercase tracking-widest text-deepBlue flex items-center gap-1.5"><i class="ph ph-clock-counter-clockwise text-base text-terracotta"></i> Histórico da Trilha Evolutiva</h3>
+                    </div>
+                    <div id="linha-tempo-materiais-completa-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        </div>
+                </div>
+            </section>
+
+            <section id="secao-aba-aluno-tarefas" class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start hidden">
+                <div class="bg-white border border-softSand/80 rounded-2xl p-4 md:p-5 shadow-3xs space-y-4">
+                    <div class="border-b border-softSand/60 pb-2.5">
+                        <h3 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5"><i class="ph ph-paper-plane-tilt-bold text-base text-terracotta"></i> Despachar Desafio</h3>
+                        <p class="text-[9px] text-darkSlate/40 font-medium mt-0.5">Envie o link do seu artefato concluído para homologação do professor.</p>
+                    </div>
+                    
+                    <div class="space-y-1.5">
+                        <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">Selecione o Desafio Alvo</label>
+                        <select id="seletor-tarefas-pendentes-aluno-envio" class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3 font-semibold text-deepBlue focus:outline-none focus:border-deepBlue cursor-pointer">
+                            </select>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">Link de Entrega (Google Drive / GitHub)</label>
+                        <input type="text" id="input-url-entrega-tarefa-aluno" placeholder="https://drive.google.com/..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2.5 font-medium text-darkSlate focus:outline-none focus:border-deepBlue">
+                    </div>
+
+                    <button onclick="submeterRespostaTarefaAoSupabase()" class="w-full bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] uppercase tracking-widest py-3.5 rounded-xl shadow-md transition-all cursor-pointer border-none">
+                        Homologar Artefato
+                    </button>
+                </div>
+
+                <div class="bg-white border border-softSand/80 rounded-2xl p-4 shadow-3xs md:col-span-2 flex flex-col max-h-[500px]">
+                    <div class="flex items-center justify-between border-b border-softSand/60 pb-3 mb-2 shrink-0">
+                        <h3 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5"><i class="ph ph-checks-bold text-base text-terracotta"></i> Registro Histórico de Missões</h3>
+                    </div>
+                    <div class="overflow-y-auto flex-1 w-full">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-alabaster/40 border-b border-softSand/40 text-[8px] font-black uppercase tracking-wider text-darkSlate/40 select-none">
+                                    <th class="p-2.5">Desafio</th>
+                                    <th class="p-2.5">Status</th>
+                                    <th class="p-2.5 text-center">Artefato</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-historico-entregas-tarefas-body" class="divide-y divide-softSand/30">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="secao-aba-aluno-chat" class="h-[480px] bg-white border border-softSand/80 rounded-2xl shadow-3xs flex flex-col overflow-hidden hidden">
+                <div class="h-12 bg-white border-b border-softSand/60 flex items-center justify-between px-4 shrink-0 relative z-10 select-none">
+                    <span class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5"><i class="ph ph-chat-circle-dots-bold text-base text-terracotta"></i> Suporte Direto — Professor Anderson</span>
+                    <span class="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <span class="w-1 h-1 rounded-full bg-emerald-500 animate-ping"></span> Conexão Segura
+                    </span>
+                </div>
+
+                <div id="baloes-mensagens-suporte-container" class="flex-1 overflow-y-auto p-4 space-y-3 flex flex-col bg-alabaster/10 relative z-0">
+                    </div>
+
+                <div class="p-3 bg-white border-t border-softSand/60 flex gap-2 shrink-0 relative z-10">
+                    <textarea id="input-texto-mensagem-chat-aluno" rows="1" placeholder="Digite sua dúvida ou comentário andragógico..." class="flex-1 text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-medium focus:outline-none focus:border-deepBlue resize-none h-[40px] leading-normal"></textarea>
+                    <button onclick="enviarMensagemSuporteAluno()" class="w-10 h-10 bg-deepBlue hover:bg-darkSlate text-white rounded-xl border-none flex items-center justify-center transition-colors cursor-pointer shrink-0">
+                        <i class="ph ph-paper-plane-right-bold text-base"></i>
+                    </button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 h-14 bg-deepBlue text-softSand border-t border-white/5 px-6 flex items-center justify-between z-40 shadow-xl select-none">
+        <button onclick="alternarAbaAluno('materiais')" id="btn-nav-mob-materiais" class="flex flex-col items-center gap-0.5 text-white">
+            <i class="ph ph-folder-open text-lg"></i>
+            <span class="text-[9px] font-bold">Materiais</span>
+        </button>
+        <button onclick="alternarAbaAluno('tarefas')" id="btn-nav-mob-tarefas" class="flex flex-col items-center gap-0.5 text-softSand/60">
+            <i class="ph ph-list-checks text-lg"></i>
+            <span class="text-[9px] font-bold">Tarefas</span>
+        </button>
+        <button onclick="alternarAbaAluno('chat')" id="btn-nav-mob-chat" class="flex flex-col items-center gap-0.5 text-softSand/60 relative">
+            <i class="ph ph-envelope-simple text-lg"></i>
+            <span class="text-[9px] font-bold">Chat</span>
+        </button>
+    </nav>
+
+    <script src="JS/supabase-config.js"></script>
+    <script src="JS/script-aluno.js"></script>
+</body>
+</html>

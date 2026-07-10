@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-deepBlue">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Método FALA</title>
+    
+    <!-- Google Fonts & Phosphor Icons Unificados -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <!-- Link para o CSS Modular Compartilhado do Projeto -->
+    <link rel="stylesheet" href="CSS/style-portal.css">
+
+    <!-- Tailwind CSS Engine -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        deepBlue: '#0B2230',
+                        alabaster: '#F7F4EE',
+                        terracotta: '#D95A36',
+                        darkSlate: '#202B33',
+                        softSand: '#E8E2D5',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        montserrat: ['Montserrat', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- CDNs de Autenticação Ativas -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-center items-center px-4 py-8 select-none relative">
+
+    <!-- Efeito Decorativo de Fundo Sutil -->
+    <div class="absolute inset-0 bg-[radial-gradient(#202B33_1px,transparent_1px)] [background-size:16px_16px] opacity-30 pointer-events-none"></div>
+
+    <div class="w-full max-w-md flex flex-col my-auto animate-fadeIn relative z-10">
+        
+        <!-- HEADER DA LOGO -->
+        <div class="text-center mb-8 flex flex-col items-center">
+            <div class="w-14 h-14 rounded-2xl bg-terracotta text-white flex items-center justify-center font-montserrat font-black text-2xl shadow-lg shadow-terracotta/20 border border-terracotta/50 mb-3 select-none">
+                F
+            </div>
+            <h1 class="font-montserrat text-xl font-black tracking-widest text-terracotta leading-none uppercase">Método FALA</h1>
+            <p class="text-[10px] font-bold tracking-widest uppercase text-softSand/60 mt-1.5">Fluência Adulta com Liberdade Autêntica</p>
+        </div>
+
+        <!-- CARD PRINCIPAL DE LOGIN -->
+        <main class="bg-darkSlate border border-softSand/10 p-6 md:p-8 rounded-3xl shadow-2xl space-y-6 text-center">
+            <div class="space-y-1.5">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-deepBlue/40 text-softSand text-[9px] font-black uppercase tracking-wider rounded-full border border-softSand/10 mb-1">
+                    <i class="ph ph-shield-check-bold text-xs text-terracotta"></i> Conexão Criptografada
+                </div>
+                <h2 class="font-montserrat text-sm font-black text-alabaster uppercase tracking-wide">Ambiente de Estudos</h2>
+                <p class="text-xs font-medium text-softSand/60">Acesse sua jornada andragógica corporativa com apenas um clique.</p>
+            </div>
+
+            <!-- Container do Botão Google -->
+            <div class="py-2 flex justify-center">
+                <div id="botaoGoogleContainer" class="w-full max-w-[320px] min-h-[44px] flex justify-center"></div>
+            </div>
+
+            <!-- Informações de Segurança -->
+            <div class="border-t border-softSand/10 pt-4">
+                <p class="text-[10px] font-medium text-softSand/40 leading-relaxed max-w-xs mx-auto">
+                    Ambiente corporativo seguro integrado à criptografia de identidades da Google.<br>
+                    Ao acessar, você concorda com os termos de evolução do Método FALA.
+                </p>
+            </div>
+        </main>
+        
+        <!-- Rodapé -->
+        <footer class="text-center text-[9px] font-bold text-softSand/20 uppercase tracking-widest mt-6 select-none">
+            MÉTODO FALA © 2026 · ALL RIGHTS RESERVED
+        </footer>
+    </div>
+
+    <!-- 🔒 ACESSOS AO COMPILADOR E VARIÁVEIS CENTRALIZADAS NA ORDEM CORRETA -->
+    <script src="JS/supabase-config.js"></script>
+    <script src="JS/script-login.js"></script>
+</body>
+</html>
