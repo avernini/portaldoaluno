@@ -3,8 +3,12 @@
 // =========================================================================
 // 🔒 SPRINT 1 — SECURE COMPILATION:
 // As chaves fixas foram removidas. O objeto 'falaDb' é herdado nativamente de 'supabase-config.js'.
+// 🔧 Referência explícita a window.falaDb (evita "falaDb is not defined" em ambientes
+// de preview/bundler que isolam o escopo de cada <script>).
+const falaDb = window.falaDb;
 
 const GOOGLE_CLIENT_ID = "276374304194-1vjip09949qfna7qmt3at1pf1cvbfura.apps.googleusercontent.com";
+// GOOGLE_API_KEY removida: não era utilizada em nenhuma chamada (todo o fluxo do Drive usa OAuth Bearer token via googleAccessToken). Chave revogada por segurança.
 const GOOGLE_FOLDER_ID = "12hvoy5TxF2_krU4o0xixynGy7Q6PnBYx";
 
 let cacheGlobalAlunos = [];

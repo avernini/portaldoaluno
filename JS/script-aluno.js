@@ -3,6 +3,9 @@
 // =========================================================================
 // 🔒 SPRINT 1 & 2 — SECURE COMPILATION & RPC PROTOCOL
 // As chaves fixas foram removidas. O objeto 'falaDb' é herdado nativamente de 'supabase-config.js'.
+// 🔧 Referência explícita a window.falaDb (evita "falaDb is not defined" em ambientes
+// de preview/bundler que isolam o escopo de cada <script>).
+const falaDb = window.falaDb;
 
 let idAlunoLogadoSessao = null;
 let nomeAlunoLogadoSessao = "";

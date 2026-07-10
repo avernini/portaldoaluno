@@ -1,6 +1,9 @@
 // =========================================================================
 // MÉTODO FALA — MÓDULO PRIVADO DE ATUALIZAÇÕES CADASTRÁIS (PERFIL SECURE)
 // =========================================================================
+// 🔧 Referência explícita a window.falaDb (evita "falaDb is not defined" em ambientes
+// de preview/bundler que isolam o escopo de cada <script>).
+const falaDb = window.falaDb;
 
 let idUsuarioLogadoSessao = null;
 let tipoUsuarioSessao = 'aluno';

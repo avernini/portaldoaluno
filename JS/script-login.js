@@ -3,6 +3,9 @@
 // =========================================================================
 // 🔒 SPRINT 1 — SECURE COMPILATION: 
 // As chaves fixas foram removidas. O objeto 'falaDb' é herdado nativamente do 'supabase-config.js'.
+// 🔧 Referência explícita a window.falaDb (evita "falaDb is not defined" em ambientes
+// de preview/bundler que isolam o escopo de cada <script>).
+const falaDb = window.falaDb;
 
 const GOOGLE_CLIENT_ID = "276374304194-1vjip09949qfna7qmt3at1pf1cvbfura.apps.googleusercontent.com";
 
