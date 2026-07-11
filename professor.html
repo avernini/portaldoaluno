@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
+    <!-- 🔤 Google Fonts Material Symbols — Envio de Mensagens -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=send" />
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
@@ -27,267 +28,397 @@
                     fontFamily: {
                         sans: ['Inter', 'sans-serif'],
                         montserrat: ['Montserrat', 'sans-serif'],
-                    },
-                    boxShadow: {
-                        '3xs': '0 1px 2px rgba(0,0,0,0.03)',
-                        '2xs': '0 2px 4px rgba(0,0,0,0.04)',
                     }
                 }
             }
         }
     </script>
+    
+    <link rel="stylesheet" href="CSS/style-portal.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-alabaster font-sans text-darkSlate min-h-screen flex flex-col md:flex-row h-full overflow-hidden antialiased">
+<body class="h-full font-sans text-darkSlate antialiased flex flex-col md:flex-row overflow-hidden">
 
-    <aside class="w-full md:w-[240px] bg-deepBlue text-alabaster shrink-0 flex flex-col p-5 border-r border-darkSlate/10 relative z-20">
-        <div class="flex items-center gap-3 mb-6 pb-4 border-b border-softSand/10">
-            <div class="w-10 h-10 rounded-xl bg-terracotta text-white flex items-center justify-center font-montserrat font-black text-lg shadow-md shadow-terracotta/10 border border-terracotta/30 select-none">
-                F
-            </div>
-            <div class="flex flex-col min-w-0">
-                <h1 class="font-montserrat text-xs font-black tracking-widest text-terracotta leading-tight uppercase truncate">Método FALA</h1>
-                <span class="text-[8px] font-bold tracking-widest text-softSand/50 uppercase truncate">Backoffice Docente</span>
-            </div>
-        </div>
-
-        <div id="card-docente-avatar" class="bg-darkSlate/50 border border-softSand/5 p-3 rounded-2xl flex items-center gap-3 mb-6">
-            <div id="professor-avatar-placeholder" class="w-10 h-10 rounded-xl bg-deepBlue border border-softSand/10 overflow-hidden shrink-0 flex items-center justify-center text-softSand/40">
-                <i class="ph ph-user-circle-bold text-2xl"></i>
-            </div>
-            <div class="flex flex-col min-w-0">
-                <span class="text-[10px] font-black uppercase tracking-wider text-alabaster truncate">Professor Ativo</span>
-                <span id="professor-email-display" class="text-[9px] font-medium text-softSand/50 truncate">validando sessão...</span>
-            </div>
-        </div>
-
-        <nav class="flex flex-col gap-1.5 flex-1">
-            <button onclick="alternarAbasPainelDocente('dashboard')" id="nav-dashboard" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-2.5 bg-terracotta text-white shadow-sm shadow-terracotta/10 border-none cursor-pointer">
-                <i class="ph ph-squares-four-bold text-base"></i> Dashboard Geral
-            </button>
-            <button onclick="alternarAbasPainelDocente('triagem')" id="nav-triagem" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-2.5 text-softSand/70 hover:text-white hover:bg-darkSlate/40 border-none bg-transparent cursor-pointer relative">
-                <i class="ph ph-file-arrow-up-bold text-base"></i> Triagem de Tarefas
-                <span id="badge-contador-triagem" class="hidden absolute right-3 top-1/2 -translate-y-1/2 bg-terracotta text-white text-[8px] font-black w-4 h-4 rounded-full flex items-center justify-center">0</span>
-            </button>
-            <button onclick="alternarAbasPainelDocente('comunicacao')" id="nav-comunicacao" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-2.5 text-softSand/70 hover:text-white hover:bg-darkSlate/40 border-none bg-transparent cursor-pointer">
-                <i class="ph ph-chat-centered-dots-bold text-base"></i> Canal de Alinhamento
-            </button>
-            <button onclick="alternarAbasPainelDocente('whitelist')" id="nav-whitelist" class="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all inline-flex items-center gap-2.5 text-softSand/70 hover:text-white hover:bg-darkSlate/40 border-none bg-transparent cursor-pointer">
-                <i class="ph ph-shield-check-bold text-base"></i> Whitelist de Acesso
-            </button>
-        </nav>
-
-        <div class="border-t border-softSand/10 pt-4 mt-auto space-y-2.5">
-            <div class="bg-darkSlate/30 border border-softSand/5 p-2.5 rounded-xl">
-                <div class="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider mb-1.5">
-                    <span class="text-softSand/40">Status Cloud Storage</span>
-                    <i class="ph ph-google-drive-logo text-xs text-[#34A853]"></i>
+    <!-- 📌 Aside reposicionado com z-30 para evitar sobrepor os menus suspensos globais -->
+    <aside class="hidden md:flex flex-col w-64 bg-deepBlue text-alabaster border-r border-slate-800 shrink-0 p-5 justify-between relative z-30">
+        <div class="space-y-7">
+            <div class="flex items-center gap-3 px-2">
+                <div class="w-8 h-8 rounded-xl bg-terracotta flex items-center justify-center text-white font-montserrat font-black text-lg shadow-md shadow-terracotta/20">F</div>
+                <div>
+                    <h1 class="font-montserrat font-black text-sm uppercase tracking-wider leading-none text-white">Método FALA</h1>
+                    <span class="text-[9px] text-softSand/60 uppercase font-bold tracking-widest mt-0.5 block">Controle Docente</span>
                 </div>
-                <p id="status-google-drive-conexao" class="text-[9px] font-bold text-rose-400">🔴 Verificando api do google...</p>
             </div>
-            
-            <button onclick="inicializarFluxoOAuthGoogleDrive()" class="w-full bg-darkSlate border border-softSand/10 text-alabaster font-bold text-[9px] uppercase tracking-wider py-2.5 rounded-xl hover:bg-darkSlate/80 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer">
-                <i class="ph ph-arrows-clockwise-bold text-xs"></i> Sincronizar Drive
-            </button>
 
-            <button onclick="encerrarSessaoProfessor()" class="w-full bg-rose-950/20 hover:bg-rose-950/40 border border-rose-500/20 text-rose-400 font-montserrat font-black text-[9px] uppercase tracking-widest py-3 rounded-xl transition-all cursor-pointer mt-2">
-                <i class="ph ph-power-bold mr-1 align-middle text-xs"></i> Encerrar Conexão
+            <nav class="space-y-1.5" id="professor-nav">
+                <button onclick="alternarAbaProfessor('visao-geral')" id="btn-prof-visao-geral" class="w-full flex items-center gap-3 bg-darkSlate text-alabaster px-4 py-3 rounded-xl font-semibold transition border border-softSand/20 text-left text-xs uppercase tracking-wider font-montserrat font-black">
+                    <i class="ph ph-chart-bar text-lg text-terracotta"></i>
+                    <span>Visão Geral</span>
+                </button>
+                <button onclick="alternarAbaProfessor('gestao-alunos')" id="btn-prof-gestao-alunos" class="w-full flex items-center gap-3 hover:bg-darkSlate/50 px-4 py-3 rounded-xl font-medium transition text-softSand hover:text-alabaster text-left text-xs uppercase tracking-wider font-montserrat font-bold">
+                    <i class="ph ph-users text-lg"></i> 
+                    <span>Gestão de Alunos</span>
+                </button>
+                <button onclick="alternarAbaProfessor('laboratorio')" id="btn-prof-laboratorio" class="w-full flex items-center gap-3 hover:bg-darkSlate/50 px-4 py-3 rounded-xl font-medium transition text-softSand hover:text-alabaster text-left text-xs uppercase tracking-wider font-montserrat font-bold">
+                    <i class="ph ph-flask text-lg"></i> 
+                    <span>Laboratório</span>
+                </button>
+                <button onclick="alternarAbaProfessor('postar-materiais')" id="btn-prof-postar-materials" class="w-full flex items-center gap-3 hover:bg-darkSlate/50 px-4 py-3 rounded-xl font-medium transition text-softSand hover:text-alabaster text-left text-xs uppercase tracking-wider font-montserrat font-bold">
+                    <i class="ph ph-cloud-arrow-up text-lg"></i> 
+                    <span>Postar Materiais</span>
+                </button>
+                <button onclick="alternarAbaProfessor('caixa-entrada')" id="btn-prof-caixa-entrada" class="w-full flex items-center justify-between hover:bg-darkSlate/50 px-4 py-3 rounded-xl font-medium transition text-softSand hover:text-alabaster text-left text-xs uppercase tracking-wider font-montserrat font-bold group">
+                    <div class="flex items-center gap-3">
+                        <i class="ph ph-envelope-simple text-lg"></i> 
+                        <span>Caixa de Entrada</span>
+                    </div>
+                    <span id="badge-menu-chat-prof" class="w-2 h-2 bg-terracotta rounded-full shadow-sm animate-pulse shrink-0 hidden"></span>
+                </button>
+            </nav>
+        </div>
+
+        <div class="relative mt-auto"> 
+            <!-- 🛡️ Dropdown de perfil blindado em camada máxima (z-[100]) contra sobreposição -->
+            <div id="dropdown-menu-prof" class="hidden absolute bottom-full left-0 mb-2 w-52 bg-white border border-softSand rounded-xl shadow-xl text-xs font-semibold py-1 text-darkSlate divide-y divide-softSand/40 z-[100] animate-fadeIn">
+                <a href="perfil.html" class="px-4 py-2.5 hover:bg-alabaster text-deepBlue flex items-center gap-2 transition-colors">
+                    <i class="ph ph-user-gear-bold text-terracotta text-sm"></i> Perfil
+                </a>
+                <button type="button" onclick="window.encerrarSessaoProfessor()" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-xs font-semibold text-rose-600 flex items-center gap-2 transition-colors border-none bg-transparent cursor-pointer">
+                    <i class="ph ph-sign-out-bold text-sm"></i> Sair do Painel
+                </button>
+            </div>
+
+            <button type="button" id="gatilho-menu-dropdown-prof" class="w-full flex items-center justify-between gap-3 p-2 hover:bg-darkSlate/40 rounded-xl transition-all border border-transparent hover:border-softSand/10 outline-none group text-left">
+                <div class="flex items-center gap-2.5 min-w-0" id="container-avatar-sidebar-prof">
+                    <div id="prof-avatar-container" class="w-8 h-8 rounded-full bg-terracotta text-alabaster font-montserrat font-black text-xs uppercase flex items-center justify-center border border-softSand/20 shrink-0 overflow-hidden">
+                        <span id="prof-sigla">AN</span>
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                        <span id="prof-nome-exibicao" class="font-montserrat text-[11px] font-black uppercase tracking-wide truncate text-white">Carregando...</span>
+                        <span class="text-[8px] text-softSand/50 uppercase font-bold tracking-wider truncate">FALA Docente</span>
+                    </div>
+                </div>
+                <i class="ph ph-caret-up-bold text-xs text-softSand/40 group-hover:text-alabaster transition-transform duration-300" id="seta-dropdown-prof"></i>
             </button>
         </div>
     </aside>
 
-    <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10">
+    <main class="flex-1 flex flex-col h-full overflow-hidden relative">
         
-        <header class="h-14 bg-white border-b border-softSand/60 shrink-0 flex items-center justify-between px-6">
-            <div class="flex items-center gap-2 text-xs font-bold text-darkSlate/40 uppercase tracking-wider">
-                <span>Portal Administrativo</span>
-                <span class="text-softSand">/</span>
-                <span id="breadcrumb-aba-ativa" class="text-deepBlue font-black">Dashboard Geral</span>
-            </div>
-            <div class="text-[10px] font-bold uppercase tracking-widest text-darkSlate/30">
-                Método FALA · v2.1.0
+        <!-- 📌 Header com z-30 para manter o fluxo natural de camadas sob os dropdowns -->
+        <header class="bg-white/70 backdrop-blur-md border-b border-softSand p-4 flex items-center justify-between shadow-xs shrink-0 relative z-30">
+            <h2 id="titulo-pagina-principal" class="font-montserrat text-xs font-black text-deepBlue uppercase tracking-widest">Painel de Gestão Andragógica</h2>
+            
+            <div class="flex items-center gap-4">
+                <div class="relative cursor-pointer flex items-center">
+                    <button id="gatilho-notificacao" class="relative text-darkSlate/60 hover:text-deepBlue transition-colors p-1 flex items-center outline-none">
+                        <i class="ph ph-bell text-xl"></i>
+                        <span id="badge-notificacao" class="absolute -top-1 -right-1 bg-rose-600 text-white text-[8px] font-black w-4 h-4 rounded-full flex items-center justify-center border border-white">0</span>
+                        <span id="alerta-notificacao-global" class="absolute top-1 right-1 w-1.5 h-1.5 bg-terracotta rounded-full animate-pulse hidden"></span>
+                    </button>
+                    
+                    <!-- 🛡️ Caixa de notificações flutuando em z-[100] por cima dos cards -->
+                    <div id="caixa-notificacoes" class="hidden absolute right-0 top-full pt-2 w-72 text-xs text-darkSlate z-[100] animate-fadeIn">
+                        <div class="bg-white border border-softSand rounded-2xl shadow-xl overflow-hidden">
+                            <div class="p-3 border-b border-softSand bg-alabaster/50 flex justify-between items-center">
+                                <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Alertas Urgentes</span>
+                                <span class="text-[8px] bg-terracotta text-white px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">Ação Requerida</span>
+                            </div>
+                            <div id="container-notificacoes-sininho" class="divide-y divide-softSand/50 max-h-60 overflow-y-auto"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </header>
 
-        <div class="flex-1 overflow-y-auto p-6 min-w-0">
-            
-            <div id="alerta-urgencia-professor" class="hidden"></div>
+        <div class="flex-1 overflow-y-auto p-4 md:p-6 bg-alabaster/40 relative z-10">
 
-            <section id="secao-aba-dashboard" class="space-y-6 block">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                    <div class="bg-white border border-softSand/80 rounded-2xl p-4 shadow-3xs flex flex-col max-h-[580px]">
-                        <div class="flex items-center justify-between border-b border-softSand/60 pb-3 mb-3 shrink-0">
-                            <h2 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5">
-                                <i class="ph ph-users-three-bold text-base text-terracotta"></i> Fichas Cadastrais Ativas
-                            </h2>
-                            <span id="contador-total-alunos-badge" class="bg-alabaster text-deepBlue text-[9px] font-black px-2 py-0.5 rounded-full border border-softSand">0 Alunos</span>
-                        </div>
-                        <div id="grid-cards-alunos-container" class="space-y-3 overflow-y-auto flex-1 pr-1">
-                            <p class="text-xs text-darkSlate/40 italic text-center py-8">Carregando base de dados andragógica...</p>
+            <div id="aba-visao-geral" class="space-y-6 animate-fadeIn">
+                <div class="bg-white border border-softSand p-4 rounded-2xl flex items-center justify-between shadow-2xs">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2.5 bg-amber-500/10 rounded-xl text-amber-600"><i class="ph ph-google-logo text-lg"></i></div>
+                        <div>
+                            <p class="text-xs font-bold text-deepBlue uppercase tracking-wide">Integração Google Drive API</p>
+                            <p id="txt-status-oauth" class="text-[10px] font-medium text-darkSlate/50">Verificando status de autenticação...</p>
                         </div>
                     </div>
+                    <button onclick="autenticarProfessorGoogleOAuth()" id="btn-conectar-oauth" class="bg-deepBlue hover:bg-darkSlate text-white text-[9px] font-black px-4 py-2.5 rounded-xl uppercase tracking-widest transition-all">Conectar Conta Google</button>
+                </div>
 
-                    <div class="bg-white border border-softSand/80 rounded-2xl p-5 shadow-3xs space-y-4">
-                        <div class="border-b border-softSand/60 pb-3">
-                            <h2 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5">
-                                <i class="ph ph-folder-open-bold text-base text-terracotta"></i> Despachar Diretrizes Customizadas
-                            </h2>
-                            <p class="text-[10px] text-darkSlate/40 font-medium mt-0.5">Vincule materiais didáticos, links do Google Meet e atualize progressos.</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white border border-softSand rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold text-darkSlate/50 uppercase tracking-wider block mb-1">Alunos Ativos</span>
+                            <h3 id="card-ativos-total" class="font-montserrat font-black text-2xl text-deepBlue">00</h3>
                         </div>
-
-                        <div class="space-y-1.5">
-                            <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">1. Aluno Alvo da Intervenção</label>
-                            <select id="seletor-aluno-cadastro-material" onchange="detectarMudancaSelecaoAlunoFormulario(this.value)" class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3 font-semibold text-deepBlue focus:outline-none focus:border-deepBlue cursor-pointer">
-                                <option value="" disabled selected>Selecione o aluno ativo...</option>
-                            </select>
+                        <div class="w-10 h-10 rounded-xl bg-deepBlue/5 text-deepBlue flex items-center justify-center text-lg"><i class="ph ph-users-bold"></i></div>
+                    </div>
+                    <div class="bg-white border border-softSand rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold text-darkSlate/50 uppercase tracking-wider block mb-1">Aguardando Correção</span>
+                            <h3 id="card-pendentes-total" class="font-montserrat font-black text-2xl text-terracotta">00</h3>
                         </div>
-
-                        <div class="space-y-1.5">
-                            <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">2. Compilar Artefato HTML (.html da aula)</label>
-                            <div class="relative w-full">
-                                <input type="file" id="input-arquivo-html-professor" accept=".html" onchange="gerenciarSelecaoArquivoProfessor(event)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <div id="zona-drop-upload-drive" class="w-full border-2 border-dashed border-softSand rounded-xl p-4 text-center bg-alabaster/40 hover:bg-alabaster transition-colors flex flex-col items-center justify-center gap-1">
-                                    <i class="ph ph-cloud-arrow-up-bold text-xl text-darkSlate/40"></i>
-                                    <span id="texto-status-upload-box" class="text-[10px] font-bold text-darkSlate/60 uppercase tracking-wide">Selecionar arquivo de aula</span>
-                                </div>
-                            </div>
+                        <div class="w-10 h-10 rounded-xl bg-terracotta/10 text-terracotta flex items-center justify-center text-lg"><i class="ph ph-flask-bold"></i></div>
+                    </div>
+                    <div class="bg-white border border-softSand rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold text-darkSlate/50 uppercase tracking-wider block mb-1">Média de Frequência</span>
+                            <h3 class="font-montserrat font-black text-2xl text-deepBlue">100%</h3>
                         </div>
-
-                        <div class="space-y-1.5">
-                            <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">3. URL do Artefato (Gerada ou customizada)</label>
-                            <input type="text" id="input-url-material-didactico" placeholder="URL do arquivo carregado no Drive..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2.5 font-medium text-darkSlate focus:outline-none focus:border-deepBlue">
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="space-y-1.5">
-                                <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">Título do Desafio</label>
-                                <input type="text" id="input-titulo-desafio-aula" placeholder="Ex: Missão Executiva" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2.5 font-medium focus:outline-none focus:border-deepBlue">
-                            </div>
-                            <div class="space-y-1.5">
-                                <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">Código da Aula</label>
-                                <input type="text" id="input-codigo-identificador-aula" placeholder="Ex: FALA-01" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2.5 font-medium focus:outline-none focus:border-deepBlue">
-                            </div>
-                        </div>
-
-                        <button onclick="salvarMaterialDidaticoNoSupabase()" class="w-full bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] uppercase tracking-widest py-3.5 rounded-xl shadow-md transition-all cursor-pointer border-none mt-2">
-                            <i class="ph ph-paper-plane-tilt-bold mr-1 align-middle text-sm"></i> Consolidar e Notificar Aluno
-                        </button>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg"><i class="ph ph-chart-line-up-bold"></i></div>
                     </div>
                 </div>
-            </section>
+            </div>
 
-            <section id="secao-aba-triagem" class="space-y-6 hidden">
-                <div class="bg-white border border-softSand/80 rounded-2xl shadow-3xs overflow-hidden">
-                    <div class="p-4 border-b border-softSand/60 flex items-center justify-between bg-white">
-                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5">
-                            <i class="ph ph-checks-bold text-base text-terracotta"></i> Fila de Triagem: Desafios Entregues
-                        </h2>
+            <!-- 👥 ABA: GESTÃO DE ALUNOS (SINCRO COM WHITELIST INTEGRADA SPRINT 5) -->
+            <div id="aba-gestao-alunos" class="hidden space-y-4 animate-fadeIn">
+                
+                <!-- 🛡️ CENTRAL DE AUTORIZAÇÃO DE ACESSO (WHITELIST SPRINT 5) -->
+                <section class="bg-white border border-softSand rounded-2xl p-5 shadow-2xs space-y-4 text-left mb-6">
+                    <div class="flex flex-col gap-1">
+                        <h3 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-shield-plus-bold text-sm text-terracotta"></i> Pré-Autorização de Estudantes (Whitelist)
+                        </h3>
+                        <p class="text-[10px] font-medium text-darkSlate/50">Insira o e-mail Google do novo cliente para liberar o primeiro acesso dele ao ecossistema.</p>
                     </div>
-                    <div class="overflow-x-auto w-full">
+                    
+                    <div class="flex flex-col sm:flex-row items-center gap-3">
+                        <div class="w-full relative">
+                            <i class="ph ph-envelope-simple text-base text-darkSlate/40 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="email" id="input-whitelist-email" placeholder="exemplo@gmail.com ou email@corporativo.com" 
+                                   class="w-full text-xs bg-alabaster/60 border border-softSand rounded-xl pl-10 pr-4 py-3 text-deepBlue focus:outline-none focus:border-deepBlue font-medium transition placeholder:text-darkSlate/30">
+                        </div>
+                        <button onclick="autorizarEmailNovoNaWhitelist()" 
+                                class="w-full sm:w-auto bg-deepBlue hover:bg-darkSlate text-white text-[9px] font-black px-6 py-3.5 rounded-xl uppercase tracking-widest transition-all cursor-pointer border-none shrink-0 shadow-sm flex items-center justify-center gap-2">
+                            <i class="ph ph-user-plus-bold text-sm text-terracotta"></i> Autorizar Aluno
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Grid Dinâmico de Fichas dos Alunos -->
+                <div id="grid-alunos-supabase" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- 🧪 ABA: LABORATÓRIO DE ATIVAÇÃO E CORREÇÕES (INTEGRADO SPRINT 4) -->
+            <div id="aba-laboratorio" class="hidden space-y-4 animate-fadeIn">
+                <div id="container-alerta-24h" class="hidden p-4 rounded-xl text-white font-montserrat font-black text-[11px] uppercase tracking-wide flex items-center gap-3 shadow-md border border-white/10 transition-all duration-300"></div>
+                
+                <section class="bg-white border border-softSand rounded-2xl overflow-hidden shadow-2xs">
+                    <div class="p-4 border-b border-softSand bg-darkSlate/[0.01] flex justify-between items-center">
+                        <h3 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-clock-countdown-bold text-sm text-terracotta"></i> Fila de Triagem de Artefatos Mandados
+                        </h3>
+                        <span id="badge-contador-tarefas" class="bg-terracotta text-white text-[9px] font-black px-2.5 py-0.5 rounded-full">0 PENDENTES</span>
+                    </div>
+                    <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
-                                <tr class="bg-alabaster/60 border-b border-softSand/50 text-[9px] font-black uppercase tracking-wider text-darkSlate/50 select-none">
+                                <tr class="bg-alabaster/40 text-[9px] font-black text-deepBlue uppercase tracking-wider border-b border-softSand">
                                     <th class="p-3">Aluno</th>
-                                    <th class="p-3">Desafio / Entrega</th>
-                                    <th class="p-3">Data de Envio</th>
-                                    <th class="p-3">Artefato</th>
-                                    <th class="p-3 text-center">Homologação</th>
+                                    <th class="p-3">Tarefa / Atividade</th>
+                                    <th class="p-3">Data de Entrega</th>
+                                    <th class="p-3">Conteúdo Entregue</th>
+                                    <th class="p-3 text-center">Ação</th>
                                 </tr>
                             </thead>
-                            <tbody id="tabela-fila-triagem-tarefas-body" class="divide-y divide-softSand/30">
-                                <tr>
-                                    <td colspan="5" class="p-6 text-center text-darkSlate/40 font-medium italic bg-white">Nenhuma tarefa pendente de triagem.</td>
-                                end</tr>
-                            </tbody>
+                            <tbody id="tabela-fila-correcao" class="text-xs divide-y divide-softSand/40 font-medium text-darkSlate/80"></tbody>
                         </table>
                     </div>
+                </section>
+            </div>
+
+            <div id="aba-caixa-entrada" class="hidden flex-1 h-full min-h-[460px]">
+                <div class="grid grid-cols-12 gap-4 h-full bg-white/50 border border-softSand rounded-2xl p-4 shadow-2xs">
+                    
+                    <aside class="col-span-4 flex flex-col bg-white rounded-xl border border-softSand/60 overflow-hidden h-[420px]">
+                        <div class="p-3 border-b border-softSand bg-darkSlate/[0.01]">
+                            <h3 class="font-montserrat text-[10px] font-black text-deepBlue uppercase tracking-wider">Conversações</h3>
+                        </div>
+                        <div id="lista-conversas-alunos-emails" class="flex-1 overflow-y-auto p-1.5 space-y-1 bg-alabaster/20"></div>
+                    </aside>
+
+                    <section class="col-span-8 flex flex-col bg-white rounded-xl border border-softSand/60 overflow-hidden h-[420px]">
+                        <div class="p-3 border-b border-softSand bg-darkSlate/[0.01] flex items-center gap-3">
+                            <div id="chat-header-sigla" class="w-8 h-8 rounded-full bg-deepBlue text-white flex items-center justify-center font-montserrat font-black text-xs border border-softSand">F</div>
+                            <h2 id="chat-header-nome" class="font-montserrat text-xs font-black text-deepBlue uppercase tracking-wider">Selecione um Chat</h2>
+                        </div>
+                        
+                        <div id="corpo-historico-mensagens" class="flex-1 overflow-y-auto p-4 bg-alabaster/10 space-y-3 flex flex-col">
+                            <p class="text-xs text-darkSlate/40 text-center m-auto font-medium">Selecione um aluno na barra lateral para iniciar.</p>
+                        </div>
+
+                        <form id="form-envio-chat-docente" onsubmit="enviarMensagemDocenteRealtime(event)" class="p-2 border-t border-softSand bg-alabaster/30 flex gap-2">
+                            <input type="text" id="input-texto-mensagem-docente" required placeholder="Digite sua orientação estratégica..." class="flex-1 text-xs bg-white border border-softSand rounded-xl px-4 py-2.5 focus:outline-none focus:border-deepBlue font-medium transition">
+                            
+                            <button type="submit" class="bg-deepBlue hover:bg-darkSlate text-white px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition shadow-sm shrink-0 font-montserrat text-xs font-black uppercase tracking-wider">
+                                <span>Enviar</span>
+                                <span class="material-symbols-outlined text-sm">send</span>
+                            </button>
+                        </form>
+                    </section>
                 </div>
-            </section>
+            </div>
 
-            <section id="secao-aba-comunicacao" class="h-[580px] bg-white border border-softSand/80 rounded-2xl shadow-3xs flex overflow-hidden hidden">
-                <div class="w-[220px] border-r border-softSand/60 flex flex-col shrink-0 h-full bg-white">
-                    <div class="p-3 border-b border-softSand/60 text-[9px] font-black uppercase tracking-wider text-darkSlate/40 select-none">
-                        Canais de Alinhamento
-                    </div>
-                    <div id="lista-lateral-chat-alunos" class="flex-1 overflow-y-auto p-2 space-y-1 bg-alabaster/20">
-                        </div>
-                </div>
-
-                <div id="janela-chat-conteudo-ativo" class="flex-1 flex flex-col h-full bg-alabaster/20 relative">
-                    <div id="chat-placeholder-vazio" class="absolute inset-0 bg-white flex flex-col items-center justify-center text-center p-6 z-10">
-                        <i class="ph ph-chat-circle-dots-bold text-3xl text-softSand animate-bounce mb-2"></i>
-                        <h4 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue">Nenhum canal selecionado</h4>
-                        <p class="text-[10px] text-darkSlate/40 font-medium max-w-[180px] mt-0.5">Selecione um aluno na barra lateral para iniciar a mentoria textual direta.</p>
+           <div id="aba-postar-materials" class="hidden max-w-3xl mx-auto animate-fadeIn">
+                <form onsubmit="publicarMaterialNoFeed(event)" class="bg-white p-5 rounded-2xl border border-softSand shadow-2xs space-y-4">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-darkSlate/70 uppercase tracking-wide block">Escolher Aluno </label>
+                        <select id="select-aluno-material" required class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-3 font-semibold text-deepBlue focus:outline-none cursor-pointer"></select>
                     </div>
 
-                    <div class="h-12 bg-white border-b border-softSand/60 flex items-center justify-between px-4 shrink-0 relative z-0">
-                        <span id="nome-aluno-chat-header-ativo" class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue">Nome do Aluno</span>
-                        <span class="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                            <span class="w-1 h-1 rounded-full bg-emerald-500 animate-ping"></span> Canal Criptografado
-                        </span>
-                    </div>
-
-                    <div id="container-baloes-mensagens-chat" class="flex-1 overflow-y-auto p-4 space-y-3 flex flex-col relative z-0">
-                        </div>
-
-                    <div class="p-3 bg-white border-t border-softSand/60 flex gap-2 shrink-0 relative z-0">
-                        <textarea id="input-texto-mensagem-chat-professor" rows="1" placeholder="Digite uma diretriz ou aviso pedagógico..." class="flex-1 text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-medium focus:outline-none focus:border-deepBlue resize-none h-[40px] leading-normal"></textarea>
-                        <button onclick="enviarMensagemChatDocente()" class="w-10 h-10 bg-deepBlue hover:bg-darkSlate text-white rounded-xl border-none flex items-center justify-center transition-colors cursor-pointer shrink-0">
-                            <span class="material-symbols-outlined text-lg text-white">send</span>
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <section id="secao-aba-whitelist" class="space-y-6 hidden">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-                    <div class="bg-white border border-softSand/80 rounded-2xl p-4 shadow-3xs space-y-4">
-                        <div class="border-b border-softSand/60 pb-2.5">
-                            <h2 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5">
-                                <i class="ph ph-user-plus-bold text-base text-terracotta"></i> Autorizar Novo E-mail
-                            </h2>
-                        </div>
-                        <div class="space-y-1.5">
-                            <label class="text-[9px] font-black uppercase tracking-wider text-darkSlate/60 block">Endereço de E-mail Corporativo</label>
-                            <input type="email" id="input-email-whitelist-novo" placeholder="aluno@empresa.com" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2.5 font-medium text-darkSlate focus:outline-none focus:border-deepBlue">
-                        </div>
-                        <button onclick="adicionarEmailNaWhitelistSupabase()" class="w-full bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] uppercase tracking-widest py-3 rounded-xl shadow-md transition-all cursor-pointer border-none">
-                            Liberar Acesso Portal
-                        </button>
-                    </div>
-
-                    <div class="bg-white border border-softSand/80 rounded-2xl p-4 shadow-3xs md:col-span-2 flex flex-col max-h-[500px]">
-                        <div class="flex items-center justify-between border-b border-softSand/60 pb-3 mb-2 shrink-0">
-                            <h2 class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue inline-flex items-center gap-1.5">
-                                <i class="ph ph-shield-check-bold text-base text-terracotta"></i> Credenciais Pré-Autorizadas
-                            </h2>
-                            <span id="badge-contador-whitelist" class="bg-alabaster text-deepBlue text-[9px] font-black px-2 py-0.5 rounded-full border border-softSand">0 e-mails</span>
-                        </div>
-                        <div class="overflow-y-auto flex-1 w-full">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-alabaster/40 border-b border-softSand/40 text-[8px] font-black uppercase tracking-wider text-darkSlate/40">
-                                        <th class="p-2.5">E-mail Cadastrado</th>
-                                        <th class="p-2.5">Data de Inclusão</th>
-                                        <th class="p-2.5 text-center">Ação</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tabela-emails-whitelist-body-container" class="divide-y divide-softSand/30">
-                                    </tbody>
-                            </table>
+                    <div class="space-y-2 pt-1">
+                        <label class="text-[10px] font-black uppercase tracking-wide text-darkSlate/60 block text-left">
+                            O que você deseja publicar nesta sessão?
+                        </label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label id="label-tipo-aula" class="cursor-pointer text-center p-2.5 border rounded-xl font-montserrat font-black text-[9px] uppercase tracking-wider block bg-darkSlate text-alabaster border-darkSlate transition-all">
+                                <input type="radio" name="tipo-publicacao" value="aula" class="hidden" checked onchange="atualizarEstiloBotoesPost(this)">
+                                Apenas Aula
+                            </label>
+                            
+                            <label id="label-tipo-tarefa" class="cursor-pointer text-center p-2.5 border rounded-xl font-montserrat font-black text-[9px] uppercase tracking-wider block bg-white text-deepBlue border-softSand hover:bg-alabaster transition-all">
+                                <input type="radio" name="tipo-publicacao" value="tarefa" class="hidden" onchange="atualizarEstiloBotoesPost(this)">
+                                Apenas Tarefa
+                            </label>
+                            
+                            <label id="label-tipo-combo" class="cursor-pointer text-center p-2.5 border rounded-xl font-montserrat font-black text-[9px] uppercase tracking-wider block bg-white text-deepBlue border-softSand hover:bg-alabaster transition-all">
+                                <input type="radio" name="tipo-publicacao" value="combo" class="hidden" onchange="atualizarEstiloBotoesPost(this)">
+                                Aula + Tarefa
+                            </label>
                         </div>
                     </div>
-                </div>
-            </section>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-darkSlate/70 uppercase tracking-wide block">Tema da Aula</label>
+                        <input type="text" id="tema-aula-material" required placeholder="Ex: Vocabulário Corporativo" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-3 text-darkSlate focus:outline-none font-medium">
+                    </div>
+                    
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-darkSlate/70 uppercase tracking-wide block">Formato do Material</label>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="relative">
+                                <input type="radio" name="formato-material" id="fmt-podcast" value="Podcast" required class="peer sr-only">
+                                <label for="fmt-podcast" class="border border-softSand bg-alabaster/10 p-3 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer hover:border-terracotta peer-checked:border-terracotta peer-checked:bg-terracotta/5 transition-all">
+                                    <i class="ph ph-headphones text-lg text-purple-600 mb-0.5"></i>
+                                    <span class="text-[11px] font-bold text-darkSlate">Podcast</span>
+                                </label>
+                            </div>
+                            <div class="relative">
+                                <input type="radio" name="formato-material" id="fmt-video" value="Vídeo" class="peer sr-only">
+                                <label for="fmt-video" class="border border-softSand bg-alabaster/10 p-3 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer hover:border-terracotta peer-checked:border-terracotta peer-checked:bg-terracotta/5 transition-all">
+                                    <i class="ph ph-video-camera text-lg text-terracotta mb-0.5"></i>
+                                    <span class="text-[11px] font-bold text-darkSlate">Vídeo</span>
+                                </label>
+                            </div>
+                            <div class="relative">
+                                <input type="radio" name="formato-material" id="fmt-doc" value="Documento" class="peer sr-only">
+                                <label for="fmt-doc" class="border border-softSand bg-alabaster/10 p-3 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer hover:border-terracotta peer-checked:border-terracotta peer-checked:bg-terracotta/5 transition-all">
+                                    <i class="ph ph-file-text text-lg text-blue-600 mb-0.5"></i>
+                                    <span class="text-[11px] font-bold text-darkSlate">Documento</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-1 mt-4">
+                        <label for="natureza_aula" class="text-[10px] font-bold text-darkSlate/70 uppercase tracking-wide block">Tipo da Sessão</label>
+                        <select id="natureza_aula" class="w-full text-xs bg-white border border-softSand rounded-xl px-4 py-3 focus:outline-none focus:border-deepBlue font-medium transition shadow-2xs">
+                            <option value="regular">Sessão Regular </option>
+                            <option value="reposicao">Sessão de Reposição </option>
+                        </select>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between border-b border-softSand pb-1">
+                            <label class="text-[10px] font-bold text-deepBlue uppercase tracking-wider block">Anexar Mídia Digital</label>
+                            <div class="flex gap-2 text-[10px] font-black uppercase tracking-wide">
+                                <button type="button" id="tab-upload-arquivo" onclick="mudarTipoAnexo('arquivo')" class="text-terracotta border-b-2 border-terracotta pb-0.5 px-1 font-bold">📁 Arquivo</button>
+                                <button type="button" id="tab-colar-link" onclick="mudarTipoAnexo('link')" class="text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1 font-bold">🔗 Link</button>
+                            </div>
+                        </div>
+                        <div id="wrapper-dropzone" onclick="verificarEAcionarUpload()" ondragover="event.preventDefault();" ondrop="handleDropFileProfessor(event)" class="border border-dashed border-softSand hover:border-deepBlue bg-alabaster rounded-xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all space-y-1">
+                            <input type="file" id="file-input-material" class="hidden" onchange="gerenciarSelecaoArquivoProfessor(this)">
+                            <i class="ph ph-cloud-arrow-up-bold text-xl text-terracotta" id="dropzone-icon"></i>
+                            <p id="txt-dropzone-professor" class="text-xs font-bold text-deepBlue">Arraste o arquivo ou clique para carregar</p>
+                            <p class="text-[9px] font-semibold text-darkSlate/40 uppercase tracking-wider">PDF, MP3, MP4 ou HTML</p>
+                        </div>
+                        <div id="wrapper-link-input" class="hidden animate-fadeIn">
+                            <input type="url" id="url-material-externo" oninput="validarLinkDigitado(this)" placeholder="Cole a URL do material externo aqui..." class="w-full text-xs bg-alabaster border rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue font-medium">
+                        </div>
+                    </div>
 
+                    <button type="submit" class="w-full bg-terracotta hover:bg-terracotta/90 text-white font-montserrat font-black text-xs py-3.5 rounded-xl uppercase tracking-wider transition-all shadow-sm">
+                        Publicar na Linha do Tempo
+                    </button>
+                </form>
+            </div>
         </div>
     </main>
 
-    <div id="modal-correcao-tarefa-docente" class="hidden fixed inset-0 bg-deepBlue/60 backdrop-blur-xs flex items-center justify-center z-50 animate-fadeIn p-4">
-        <div class="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-softSand flex flex-col gap-4">
-            <div class="flex items-center justify-between border-b border-softSand pb-2.5">
-                <h3 id="titulo-modal-correcao" class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue">Corrigir Tarefa</h3>
-                <button onclick="fecharModalCorrecaoTarefa()" class="bg-transparent border-none text-darkSlate/40 hover:text-darkSlate cursor-pointer"><i class="ph ph-x-bold text-base"></i></button>
+    <!-- 🛡️ Gaveta Lateral Pedagógica em z-50 para flutuar acima dos grids -->
+    <div id="painel-detalhes-aluno" class="hidden fixed right-0 top-0 h-full w-[400px] bg-white shadow-2xl transition-transform duration-300 translate-x-full z-50 p-6 overflow-y-auto border-l border-softSand">
+        <div class="flex items-center justify-between border-b border-softSand pb-4 mb-4 relative">
+            <div class="min-w-0 pr-8">
+                <h2 id="detalhe-nome-aluno" class="font-montserrat text-xs font-black text-deepBlue uppercase tracking-wide truncate">Carregando Estudante...</h2>
+                <span class="text-[9px] text-darkSlate/40 uppercase font-bold tracking-wider mt-0.5 block">Histórico Andragógico</span>
             </div>
+            <button type="button" onclick="fecharPainelDetalhes()" class="absolute right-0 top-0 text-darkSlate/40 hover:text-terracotta transition-colors p-1 flex items-center justify-center w-8 h-8 rounded-full hover:bg-alabaster outline-none">
+                <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+            <div class="bg-alabaster p-3 rounded-xl border border-softSand/60">
+                <span class="text-[8px] uppercase text-darkSlate/40 font-bold block mb-0.5">Faltas Consecutivas</span>
+                <span id="detalhe-faltas-seguidas" class="font-montserrat text-sm font-black text-emerald-600">00 Seguidas</span>
+            </div>
+            
+            <div class="bg-alabaster p-3 rounded-xl border border-softSand/60 flex flex-col justify-between">
+                <div>
+                    <span class="text-[8px] uppercase text-darkSlate/40 font-bold block mb-0.5">Créditos de Reposição</span>
+                    <span id="detalhe-creditos-mes" class="font-montserrat text-sm font-black text-deepBlue block">00 / 02</span>
+                </div>
+                <div class="flex gap-1.5 mt-2 justify-end">
+                    <button type="button" onclick="window.ajustarCreditosAlunoManualmente('subtrair')" class="bg-white hover:bg-softSand text-darkSlate border border-softSand/80 text-[8px] font-black px-2 py-1 rounded-md uppercase tracking-wider transition shadow-3xs cursor-pointer flex items-center gap-0.5" title="Remover 1 crédito">
+                        <i class="ph ph-minus-bold font-bold text-rose-600"></i> -1
+                    </button>
+                    <button type="button" onclick="window.ajustarCreditosAlunoManualmente('somar')" class="bg-deepBlue hover:bg-darkSlate text-white text-[8px] font-black px-2 py-1 rounded-md uppercase tracking-wider transition shadow-3xs cursor-pointer flex items-center gap-0.5" title="Conceder 1 crédito de bônus">
+                        <i class="ph ph-plus-bold font-bold text-emerald-400"></i> +1
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-3 border-b border-softSand pb-6 mb-4">
+            <h3 class="text-[9px] font-black uppercase tracking-wider text-terracotta font-montserrat">Lançar Ocorrência de Sessão</h3>
+            
+            <div class="space-y-1">
+                <label class="text-[8px] font-bold uppercase block text-darkSlate/50">Status Pedagógico</label>
+                <select id="lancamento-status" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2 text-deepBlue font-medium focus:outline-none cursor-pointer">
+                    <option value="Presenca" selected>🟢 Presença Regular</option>
+                    <option value="Falta Justificada">🟡 Falta Justificada (Gera Crédito)</option>
+                    <option value="Falta Sem Aviso">🔴 Falta Sem Aviso (Perda de Aula)</option>
+                    <option value="Reposicao">🔄 Aula de Reposição Concluída</option>
+                </select>
+            </div>
+
+            <div class="space-y-1">
+                <label class="text-[8px] font-bold uppercase block text-darkSlate/50">Notas de Evolução Andragógica</label>
+                <textarea id="lancamento-notas" rows="3" placeholder="Insira o diário de bordo andragógico do aluno..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2 text-darkSlate font-medium focus:outline-none resize-none"></textarea>
+            </div>
+
+            <button type="button" onclick="salvarOcorrenciaAulaNoSupabase()" class="w-full bg-deepBlue hover:bg-darkSlate text-white text-[9px] py-2.5 rounded-xl font-black uppercase tracking-widest transition-colors shadow-sm">
+                Registrar Ocorrência no Banco
+            </button>
+        </div>
+
+        <div class="space-y-3">
+            <h3 class="text-[9px] font-black uppercase tracking-wider text-darkSlate/50 font-montserrat">Linha do Tempo de Sessões</h3>
+            <div id="lista-historico-aulas" class="space-y-2 max-h-[300px] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Correções -->
+    <div id="modal-correcao-tarefa" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 text-darkSlate shadow-2xl border border-softSand">
+            <h3 id="titulo-modal-correcao" class="font-montserrat text-xs font-black uppercase tracking-wide text-deepBlue">Corrigir Tarefa</h3>
             <textarea id="campo-feedback-pedagogico" rows="4" placeholder="Escreva a devolutiva andragógica estruturada aqui..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3 font-medium focus:outline-none focus:border-deepBlue resize-none"></textarea>
             <div class="flex gap-2.5">
                 <button onclick="fecharModalCorrecaoTarefa()" class="flex-1 bg-alabaster text-darkSlate font-bold text-[10px] uppercase py-3 rounded-xl border border-softSand">Cancelar</button>
@@ -295,8 +426,22 @@
             </div>
         </div>
     </div>
-    
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- 🛡️ PROTOCOLO SECOPS: CARREGAMENTO DINÂMICO DO BANCO DE DADOS -->
+    <script>
+        // Tenta ler as chaves dinâmicas do objeto injetado pela Vercel. 
+        // Se estiver rodando local, o script 'supabase-config.js' local fornecerá o fallback.
+        if (typeof window.falaDb === 'undefined' && typeof supabase !== 'undefined') {
+            const SUPABASE_URL = window.__ENV__?.SUPABASE_URL || "";
+            const SUPABASE_ANON_KEY = window.__ENV__?.SUPABASE_ANON_KEY || "";
+            
+            if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+                window.falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            }
+        }
+    </script>
+
+    <!-- Chamada do Script do Professor e Injeção do Build Server se disponível -->
     <script src="JS/supabase-config.js"></script>
     <script src="JS/script-professor.js"></script>
 </body>
