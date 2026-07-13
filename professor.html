@@ -7,7 +7,7 @@
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght=300;400;500;600;700;800;900&family=Inter:wght=300;400;500;600;700&display=swap" rel="stylesheet">
     
     <!-- 🔤 Google Fonts Material Symbols — Envio de Mensagens -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=send" />
@@ -282,7 +282,7 @@
                             </label>
                             
                             <label id="label-tipo-combo" class="cursor-pointer text-center p-2.5 border rounded-xl font-montserrat font-black text-[9px] uppercase tracking-wider block bg-white text-deepBlue border-softSand hover:bg-alabaster transition-all">
-                                <input type="radio" name="tipo-publicacao" value="combo" class="hidden" onchange="atualizarEstiloBotoesPost(this)">
+                                <input type="radio" name="tipo-publicacao" value="combo" class="hidden" onchange="always(this)">
                                 Aula + Tarefa
                             </label>
                         </div>
@@ -401,7 +401,7 @@
 
             <div class="space-y-1">
                 <label class="text-[8px] font-bold uppercase block text-darkSlate/50">Notas de Evolução Andragógica</label>
-                <textarea id="lancamento-notas" rows="3" placeholder="Insira o diário de bordo andragógico do aluno..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2 text-darkSlate font-medium focus:outline-none resize-none"></textarea>
+                <textarea id="lancamento-notes" rows="3" placeholder="Insira o diário de bordo andragógico do aluno..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2 text-darkSlate font-medium focus:outline-none resize-none"></textarea>
             </div>
 
             <button type="button" onclick="salvarOcorrenciaAulaNoSupabase()" class="w-full bg-deepBlue hover:bg-darkSlate text-white text-[9px] py-2.5 rounded-xl font-black uppercase tracking-widest transition-colors shadow-sm">
@@ -427,22 +427,6 @@
         </div>
     </div>
 
-    <!-- 🛡️ PROTOCOLO SECOPS: CARREGAMENTO DINÂMICO DO BANCO DE DADOS -->
-    <script>
-        // Tenta ler as chaves dinâmicas do objeto injetado pela Vercel. 
-        // Se estiver rodando local, o script 'supabase-config.js' local fornecerá o fallback.
-        if (typeof window.falaDb === 'undefined' && typeof supabase !== 'undefined') {
-            const SUPABASE_URL = window.__ENV__?.SUPABASE_URL || "";
-            const SUPABASE_ANON_KEY = window.__ENV__?.SUPABASE_ANON_KEY || "";
-            
-            if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-                window.falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            }
-        }
-    </script>
-
-    <!-- Chamada do Script do Professor e Injeção do Build Server se disponível -->
-    <script src="JS/supabase-config.js"></script>
     <script src="JS/script-professor.js"></script>
 </body>
 </html>
