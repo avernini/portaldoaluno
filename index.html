@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Método FALA</title>
-
+    
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
     <script>
         tailwind.config = {
@@ -30,224 +31,122 @@
             }
         }
     </script>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
-<body class="bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-center items-center px-4 py-8">
+<body class="bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-center items-center px-4 py-8 select-none">
 
     <div class="w-full max-w-md flex flex-col my-auto">
-
+        
         <div class="text-center mb-8">
             <h1 class="font-montserrat text-5xl font-black tracking-widest text-terracotta leading-none">FALA</h1>
             <p class="text-xs font-semibold tracking-widest uppercase text-softSand/60 mt-2">Fluência Adulta</p>
         </div>
 
         <main class="bg-darkSlate border border-softSand/10 p-6 md:p-8 rounded-3xl shadow-2xl space-y-6 text-center">
-
+            
             <div class="space-y-1">
                 <h2 class="font-montserrat text-lg font-black text-alabaster uppercase tracking-wide">Ambiente de Estudos</h2>
                 <p class="text-xs font-medium text-softSand/60">Acesse sua jornada andragógica com apenas um clique.</p>
             </div>
 
-            <div class="py-4 flex justify-center">
-                <div id="botaoGoogleContainer" class="w-full max-w-[320px] min-h-[44px]"></div>
+            <div class="py-4 flex flex-col items-center justify-center gap-3">
+                <div id="botaoGoogleContainer" class="w-full max-w-[320px] min-h-[44px] flex justify-center"></div>
+                <p id="statusLogin" class="text-xs font-medium text-terracotta hidden">Validando sessão segura...</p>
             </div>
-
-            <p id="mensagem" role="alert" aria-live="polite"
-               class="hidden text-xs font-semibold leading-relaxed rounded-xl px-4 py-3"></p>
 
             <div class="border-t border-softSand/10 pt-4">
                 <p class="text-[11px] font-medium text-softSand/40 leading-relaxed">
-                    O acesso é liberado apenas para alunos convidados pelo professor.<br>
-                    Ao entrar, você concorda com os termos de uso do Método FALA.
+                    Ambiente seguro integrado à criptografia de identidades da Google.<br>
+                    Ao acessar, você concorda com os termos de evolução do Método FALA.
                 </p>
             </div>
         </main>
     </div>
 
     <script>
-        // ------------------------------------------------------------------
-        // CONFIGURAÇÃO — troque os três valores abaixo (todos são públicos por
-        // natureza; NUNCA coloque aqui a chave "service_role").
-        //   SUPABASE_URL      -> Project Settings > API > Project URL
-        //   SUPABASE_ANON_KEY -> Project Settings > API > anon public
-        //   GOOGLE_CLIENT_ID  -> Google Cloud > Credenciais > ID do cliente OAuth
-        // ------------------------------------------------------------------
-        const SUPABASE_URL      = "https://vdijidtfmlskqyaxjlqx.supabase.co";
+        // CONFIGURAÇÕES GERAIS - COLOQUE SUAS CHAVES AQUI:
+       const SUPABASE_URL      = "https://vdijidtfmlskqyaxjlqx.supabase.co";
         const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWppZHRmbWxza3F5YXhqbHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTExMDIsImV4cCI6MjExMTIyNzEwMn0.NRkU-tBXMMzqjpipryxFAaYHfnff_5TZTVlmrb-DNJ4";
         const GOOGLE_CLIENT_ID  = "848575607789-sqn5a6v0ossciijg49afq0vc6ma14pmq.apps.googleusercontent.com";
+        
+        const falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        let autenticando = false;
 
-        const configurado = ![SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_CLIENT_ID]
-            .some(v => v.includes("COLE_AQUI"));
+        function inicializarAutenticacaoSegura() {
+            if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
+                google.accounts.id.initialize({
+                    client_id: GOOGLE_CLIENT_ID,
+                    callback: processarRespostaAutenticacao,
+                    auto_select: false
+                });
 
-        const elMensagem = document.getElementById("mensagem");
-        let falaDb = null;
-        let nonceAtual = null;
-        let processando = false;
-
-        // Mensagens sempre via textContent (nunca innerHTML).
-        function mostrarMensagem(texto, tipo) {
-            const estilos = {
-                erro: "bg-terracotta/15 text-terracotta border border-terracotta/30",
-                info: "bg-softSand/10 text-softSand/80 border border-softSand/20"
-            };
-            elMensagem.className = "text-xs font-semibold leading-relaxed rounded-xl px-4 py-3 " + (estilos[tipo] || estilos.erro);
-            elMensagem.textContent = texto;
-        }
-        function limparMensagem() {
-            elMensagem.className = "hidden";
-            elMensagem.textContent = "";
-        }
-
-        // ------------------------------------------------------------------
-        // Nonce: protege contra reaproveitamento do token do Google.
-        // O Google recebe o hash; o Supabase recebe o valor original.
-        // ------------------------------------------------------------------
-        async function gerarNonce() {
-            const bytes = crypto.getRandomValues(new Uint8Array(32));
-            const nonce = btoa(String.fromCharCode(...bytes));
-            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce));
-            const hashed = Array.from(new Uint8Array(digest))
-                .map(b => b.toString(16).padStart(2, "0")).join("");
-            return { nonce, hashed };
+                google.accounts.id.renderButton(
+                    document.getElementById("botaoGoogleContainer"),
+                    { 
+                        theme: "filled_blue", 
+                        size: "large", 
+                        text: "signin_with",
+                        shape: "pill",
+                        width: "320"
+                    }
+                );
+            } else {
+                setTimeout(inicializarAutenticacaoSegura, 300);
+            }
         }
 
-        let tentativasGoogle = 0;
-        async function inicializarGoogle() {
-            if (!(window.google && google.accounts && google.accounts.id)) {
-                if (++tentativasGoogle > 40) {
-                    mostrarMensagem("Não foi possível carregar o login do Google. Verifique sua conexão ou bloqueadores de anúncios e recarregue a página.");
+        window.addEventListener('DOMContentLoaded', inicializarAutenticacaoSegura);
+
+        async function processarRespostaAutenticacao(resposta) {
+            if (autenticando) return;
+            if (!resposta || !resposta.credential) {
+                alert("Falha de comunicação com o provedor de identidade do Google.");
+                return;
+            }
+
+            autenticando = true;
+            const statusEl = document.getElementById("statusLogin");
+            statusEl.classList.remove("hidden");
+
+            try {
+                const { data: authData, error: authError } = await falaDb.auth.signInWithIdToken({
+                    provider: 'google',
+                    token: resposta.credential
+                });
+
+                if (authError) throw authError;
+
+                const usuarioAutenticado = authData.user;
+                
+                // Consulta o perfil criado automaticamente pelo Trigger do banco
+                const { data: perfil, error: perfilError } = await falaDb
+                    .from('perfis')
+                    .select('tipo_usuario, cadastro_concluido')
+                    .eq('id', usuarioAutenticado.id)
+                    .single();
+
+                if (perfilError) throw perfilError;
+
+                if (!perfil.cadastro_concluido) {
+                    window.location.href = 'cadastro.html';
                     return;
                 }
-                setTimeout(inicializarGoogle, 300);
-                return;
-            }
 
-            const { nonce, hashed } = await gerarNonce();
-            nonceAtual = nonce;
-
-            google.accounts.id.initialize({
-                client_id: GOOGLE_CLIENT_ID,
-                callback: aoReceberCredencial,
-                auto_select: false,
-                nonce: hashed
-            });
-
-            const container = document.getElementById("botaoGoogleContainer");
-            container.replaceChildren();
-            google.accounts.id.renderButton(container, {
-                theme: "filled_blue",
-                size: "large",
-                text: "signin_with",
-                shape: "pill",
-                width: "320"
-            });
-        }
-
-        // ------------------------------------------------------------------
-        // Decide para onde o usuário vai. Retorna true se redirecionou,
-        // false se o acesso foi negado (sem convite).
-        // ------------------------------------------------------------------
-        async function buscarPerfil(userId) {
-            const { data, error } = await falaDb
-                .from("perfis")
-                .select("tipo_usuario, cadastro_completo")
-                .eq("id", userId)
-                .maybeSingle();
-            if (error) throw error;
-            return data;
-        }
-
-        async function rotearUsuario(user) {
-            let perfil = await buscarPerfil(user.id);
-
-            // Sem perfil: pode ser alguém convidado DEPOIS do primeiro login.
-            if (!perfil) {
-                const { data: aceito, error } = await falaDb.rpc("aceitar_convite");
-                if (error) throw error;
-                if (aceito) perfil = await buscarPerfil(user.id);
-            }
-
-            if (!perfil) {
-                await falaDb.auth.signOut();
-                if (window.google && google.accounts && google.accounts.id) {
-                    google.accounts.id.disableAutoSelect();
+                if (perfil.tipo_usuario === 'professor' || perfil.tipo_usuario === 'admin') {
+                    window.location.href = 'professor.html';
+                } else {
+                    window.location.href = 'aluno.html';
                 }
-                mostrarMensagem("Este e-mail ainda não foi convidado. Peça ao seu professor para liberar o seu acesso e tente novamente.");
-                return false;
-            }
 
-            if (perfil.tipo_usuario === "professor") {
-                window.location.replace("professor.html");
-            } else if (!perfil.cadastro_completo) {
-                window.location.replace("cadastro.html");
-            } else {
-                window.location.replace("aluno.html");
-            }
-            return true;
-        }
-
-        // ------------------------------------------------------------------
-        // Retorno do Google: troca o token por uma sessão real do Supabase.
-        // ------------------------------------------------------------------
-        async function aoReceberCredencial(resposta) {
-            if (processando) return;
-            if (!resposta || !resposta.credential) {
-                mostrarMensagem("Não foi possível falar com o Google. Tente novamente.");
-                return;
-            }
-
-            processando = true;
-            mostrarMensagem("Entrando...", "info");
-
-            let redirecionou = false;
-            try {
-                const { data, error } = await falaDb.auth.signInWithIdToken({
-                    provider: "google",
-                    token: resposta.credential,
-                    nonce: nonceAtual
-                });
-                if (error) throw error;
-                redirecionou = await rotearUsuario(data.user);
             } catch (err) {
-                console.error("Erro no login:", err && err.message);
-                try { await falaDb.auth.signOut(); } catch (_) {}
-                mostrarMensagem("Não foi possível concluir o login. Tente novamente em instantes.");
-            } finally {
-                processando = false;
+                autenticando = false;
+                statusEl.classList.add("hidden");
+                console.error("Erro no fluxo de autenticação:", err.message);
+                alert("Não foi possível validar sua sessão. Tente novamente.");
             }
-
-            // Novo nonce e botão limpo para uma nova tentativa.
-            if (!redirecionou) await inicializarGoogle();
         }
-
-        // ------------------------------------------------------------------
-        // Início: se já houver sessão válida, vai direto; senão mostra o botão.
-        // ------------------------------------------------------------------
-        window.addEventListener("DOMContentLoaded", async () => {
-            if (!configurado) {
-                mostrarMensagem("Configuração pendente: preencha a URL e a chave do Supabase e o Client ID do Google no início do script desta página.");
-                return;
-            }
-
-            falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-                auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
-            });
-
-            try {
-                const { data: { user } } = await falaDb.auth.getUser();
-                if (user) {
-                    const redirecionou = await rotearUsuario(user);
-                    if (redirecionou) return;
-                }
-            } catch (err) {
-                // Sessão inválida ou expirada: segue para o login normal.
-                console.warn("Sem sessão válida:", err && err.message);
-            }
-
-            inicializarGoogle();
-        });
     </script>
 </body>
 </html>
