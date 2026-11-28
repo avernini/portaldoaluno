@@ -35,7 +35,8 @@
         }
     </script>
 </head>
-<body class="bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-between p-4 md:p-6 select-none">
+<!-- Oculto inicialmente até validar sessão ativa e cadastro pendente -->
+<body id="app-body" class="hidden bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-between p-4 md:p-6 select-none">
 
     <header class="max-w-2xl w-full mx-auto flex flex-col items-center text-center mb-6 mt-4 space-y-2">
         <span class="font-montserrat text-2xl md:text-3xl font-black tracking-wider text-terracotta leading-none uppercase">MÉTODO FALA</span>
@@ -150,7 +151,7 @@
 
     <script>
         const SUPABASE_URL = "https://vdijidtfmlskqyaxjlqx.supabase.co";
-        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWppZHRmbWxza3F5YXhqbHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTExMDIsImV4cCI6MjExMTIyNzEwMn0.NRkU-tBXMMzqjpipryxFAaYHfnff_5TZTVlmrb-DNJ4";;
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWppZHRmbWxza3F5YXhqbHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTExMDIsImV4cCI6MjExMTIyNzEwMn0.NRkU-tBXMMzqjpipryxFAaYHfnff_5TZTVlmrb-DNJ4";
         
         const falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -206,39 +207,46 @@
         }
 
         window.addEventListener('DOMContentLoaded', async () => {
-            const { data: { session }, error } = await falaDb.auth.getSession();
+            try {
+                const { data: { session }, error } = await falaDb.auth.getSession();
 
-            if (error || !session || !session.user) {
+                if (error || !session || !session.user) {
+                    window.location.replace("index.html");
+                    return;
+                }
+
+                idUsuarioAutenticado = session.user.id;
+
+                const { data: perfil, error: perfilError } = await falaDb
+                    .from('perfis')
+                    .select('cadastro_concluido, tipo_usuario, nome')
+                    .eq('id', idUsuarioAutenticado)
+                    .single();
+
+                if (perfilError || !perfil) {
+                    window.location.replace("index.html");
+                    return;
+                }
+
+                if (perfil.cadastro_concluido) {
+                    redirecionarPorCargo(perfil.tipo_usuario);
+                    return;
+                }
+
+                // Revela a interface apenas após confirmar sessão válida e cadastro pendente
+                document.getElementById('app-body').classList.remove('hidden');
+
+                document.getElementById('cadastro-email').value = session.user.email || "";
+                
+                const nomeSugerido = limparTextoLinhaUnica(
+                    perfil.nome || session.user.user_metadata?.full_name || ""
+                ).slice(0, 100);
+
+                if (nomeSugerido) {
+                    document.getElementById('cadastro-nome').value = nomeSugerido;
+                }
+            } catch {
                 window.location.replace("index.html");
-                return;
-            }
-
-            idUsuarioAutenticado = session.user.id;
-
-            const { data: perfil, error: perfilError } = await falaDb
-                .from('perfis')
-                .select('cadastro_concluido, tipo_usuario, nome')
-                .eq('id', idUsuarioAutenticado)
-                .single();
-
-            if (perfilError || !perfil) {
-                window.location.replace("index.html");
-                return;
-            }
-
-            if (perfil.cadastro_concluido) {
-                redirecionarPorCargo(perfil.tipo_usuario);
-                return;
-            }
-
-            document.getElementById('cadastro-email').value = session.user.email || "";
-            
-            const nomeSugerido = limparTextoLinhaUnica(
-                perfil.nome || session.user.user_metadata?.full_name || ""
-            ).slice(0, 100);
-
-            if (nomeSugerido) {
-                document.getElementById('cadastro-nome').value = nomeSugerido;
             }
         });
 
