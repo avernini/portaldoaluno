@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co wss://vdijidtfmlskqyaxjlqx.supabase.co https://www.googleapis.com; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co https://images.unsplash.com; frame-src 'self' https://drive.google.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co wss://vdijidtfmlskqyaxjlqx.supabase.co https://www.googleapis.com; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co https://images.unsplash.com; frame-src 'self' https://drive.google.com;">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Painel do Professor - Método FALA</title>
     
@@ -71,8 +71,11 @@
     <!-- HEADER SUPERIOR -->
     <header class="bg-deepBlue border-b border-softSand/10 px-6 lg:px-10 py-4 flex justify-between items-center z-50 shadow-md shrink-0">
         <div class="flex flex-col">
-            <span class="font-montserrat text-lg font-black tracking-wider text-terracotta leading-none">FALA</span>
-            <span class="text-[9px] font-medium tracking-widest uppercase text-softSand/50 mt-0.5">Painel de Controle Docente</span>
+            <div class="font-montserrat text-xl font-black tracking-[0.2em] leading-none flex items-center gap-2 uppercase select-none">
+                <span class="text-white">MÉTODO</span>
+                <span class="text-terracotta">FALA</span>
+            </div>
+            <span class="text-[9px] font-medium tracking-widest uppercase text-softSand/50 mt-1">Painel de Controle Docente</span>
         </div>
         
         <div class="flex items-center gap-6">
@@ -122,33 +125,33 @@
         <!-- SIDEBAR DE NAVEGAÇÃO -->
         <aside class="w-64 bg-sidebarBg text-alabaster flex flex-col justify-between p-4 shrink-0 overflow-y-auto">
             <nav class="space-y-1.5" id="professor-nav">
-                <button type="button" onclick="alternarAbaProfessor('visao-geral')" id="btn-prof-visao-geral" class="w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm">
-                    <i class="ph ph-squares-four text-xl text-terracotta"></i>
+                <button type="button" onclick="alternarAbaProfessor('visao-geral')" id="btn-prof-visao-geral" class="w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group">
+                    <i class="ph ph-squares-four text-xl text-terracotta nav-icon"></i>
                     <span class="label-text">Visão Geral</span>
                 </button>
                 <button type="button" onclick="alternarAbaProfessor('agenda')" id="btn-prof-agenda" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-calendar-check text-xl text-slate-400 group-hover:text-white transition-colors"></i> 
-                    <span class="label-text">Agenda & Diário</span>
+                    <i class="ph ph-calendar-check text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
+                    <span class="label-text">Agenda &amp; Diário</span>
                 </button>
                 <button type="button" onclick="alternarAbaProfessor('gestao-alunos')" id="btn-prof-gestao-alunos" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-users text-xl text-slate-400 group-hover:text-white transition-colors"></i> 
+                    <i class="ph ph-users text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
                     <span class="label-text">Gestão de Alunos</span>
                 </button>
                 <button type="button" onclick="alternarAbaProfessor('financeiro')" id="btn-prof-financeiro" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-currency-circle-dollar text-xl text-slate-400 group-hover:text-white transition-colors"></i> 
+                    <i class="ph ph-currency-circle-dollar text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
                     <span class="label-text">Financeiro</span>
                 </button>
                 <button type="button" onclick="alternarAbaProfessor('laboratorio')" id="btn-prof-laboratorio" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-flask text-xl text-slate-400 group-hover:text-white transition-colors"></i> 
+                    <i class="ph ph-flask text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
                     <span class="label-text">Laboratório (Tarefas)</span>
                 </button>
                 <button type="button" onclick="alternarAbaProfessor('postar-materiais')" id="btn-prof-postar-materiais" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-cloud-arrow-up text-xl text-slate-400 group-hover:text-white transition-colors"></i> 
+                    <i class="ph ph-cloud-arrow-up text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
                     <span class="label-text">Postar Materiais</span>
                 </button>
                 <button type="button" onclick="alternarAbaProfessor('caixa-entrada')" id="btn-prof-caixa-entrada" class="w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
                     <div class="flex items-center gap-3.5">
-                        <i class="ph ph-envelope text-xl text-slate-400 group-hover:text-white transition-colors"></i> 
+                        <i class="ph ph-envelope text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
                         <span class="label-text">Caixa de Entrada</span>
                     </div>
                     <span id="badge-chat-nao-lido" class="hidden w-2.5 h-2.5 rounded-full bg-terracotta"></span>
@@ -249,7 +252,7 @@
             <div id="aba-agenda" class="hidden space-y-6">
                 <div class="border-b border-softSand pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Agenda Semanal & Diário</h1>
+                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Agenda Semanal &amp; Diário</h1>
                         <p class="text-sm font-medium text-darkSlate/70">Grade de Segunda a Sexta (finais de semana bloqueados para descanso).</p>
                     </div>
                     <span class="bg-deepBlue text-white text-[10px] font-black px-3.5 py-2 rounded-xl uppercase tracking-widest self-start">Seg a Sex • Método FALA</span>
@@ -495,7 +498,7 @@
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 text-darkSlate shadow-2xl">
             <div class="flex items-center justify-between border-b border-softSand pb-3">
                 <div>
-                    <h3 id="titulo-modal-diario" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Diário & Prontuário</h3>
+                    <h3 id="titulo-modal-diario" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Diário &amp; Prontuário</h3>
                     <p id="subtitulo-modal-diario" class="text-[11px] text-darkSlate/60 font-medium">Registro rápido pós-aula e anotações andragógicas</p>
                 </div>
                 <span id="badge-nivel-diario" class="bg-deepBlue text-white text-[10px] font-black px-2.5 py-1 rounded-lg uppercase">A1</span>
@@ -1648,6 +1651,12 @@
                         ? "w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group"
                         : "w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group";
                     btn.className = baseClass;
+
+                    const icone = btn.querySelector('.nav-icon');
+                    if (icone) {
+                        icone.classList.remove('text-terracotta');
+                        icone.classList.add('text-slate-400', 'group-hover:text-white');
+                    }
                 }
             });
 
@@ -1659,9 +1668,15 @@
             const btnAct = document.getElementById('btn-prof-' + abaAlvo);
             if(btnAct) {
                 const activeClass = abaAlvo === 'caixa-entrada'
-                    ? "w-full flex items-center justify-between bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm"
-                    : "w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm";
+                    ? "w-full flex items-center justify-between bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group"
+                    : "w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group";
                 btnAct.className = activeClass;
+
+                const iconeAct = btnAct.querySelector('.nav-icon');
+                if (iconeAct) {
+                    iconeAct.classList.remove('text-slate-400', 'group-hover:text-white');
+                    iconeAct.classList.add('text-terracotta');
+                }
             }
         }
     </script>
