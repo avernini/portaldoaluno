@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co;">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Configurar Perfil - Método FALA</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        deepBlue: '#0B2230',
+                        alabaster: '#F7F4EE',
+                        terracotta: '#D95A36',
+                        darkSlate: '#202B33',
+                        softSand: '#E8E2D5',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        montserrat: ['Montserrat', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-between p-4 md:p-6 select-none">
+
+    <header class="max-w-2xl w-full mx-auto flex flex-col items-center text-center mb-6 mt-4 space-y-2">
+        <span class="font-montserrat text-2xl md:text-3xl font-black tracking-wider text-terracotta leading-none uppercase">MÉTODO FALA</span>
+        <h1 class="font-montserrat text-lg md:text-xl font-black text-white uppercase tracking-wide">CONFIGURAÇÃO INICIAL DE PERFIL</h1>
+        <p class="text-xs md:text-sm font-medium text-softSand/80 max-w-sm leading-relaxed">
+            Precisamos de mais algumas informações andragógicas para liberar o seu Espaço de Fluência.
+        </p>
+    </header>
+
+    <main class="max-w-2xl w-full mx-auto bg-white p-6 md:p-10 rounded-3xl border border-softSand shadow-xl my-auto space-y-8 text-darkSlate">
+        
+        <div class="space-y-2 border-b border-softSand pb-5">
+            <h2 class="font-montserrat text-base font-black text-deepBlue uppercase tracking-wide flex items-center gap-2">
+                <i class="ph ph-gear-six-bold text-lg text-terracotta"></i> Parâmetros Estruturais do Aluno
+            </h2>
+            <p class="text-[11px] font-medium text-darkSlate/60 leading-relaxed">
+                As respostas abaixo personalizam a trilha de aprendizado e são de acesso exclusivo do seu professor.
+            </p>
+        </div>
+
+        <form id="formCadastro" onsubmit="salvarPerfil(event)" class="space-y-6">
+            
+            <div class="space-y-4">
+                <h3 class="font-montserrat text-xs font-black text-terracotta uppercase tracking-widest flex items-center gap-2">
+                    <i class="ph ph-user-focus-bold text-base"></i> 1. Dados Pessoais e Contato
+                </h3>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label for="cadastro-nome" class="text-xs font-bold text-deepBlue uppercase tracking-wider">Nome Completo</label>
+                        <input id="cadastro-nome" type="text" required maxlength="100" autocomplete="name" placeholder="Como deseja ser chamado..." class="w-full text-sm bg-alabaster border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue transition-colors">
+                    </div>
+                    
+                    <div class="space-y-1.5">
+                        <label for="whatsapp" class="text-xs font-bold text-deepBlue uppercase tracking-wider">WhatsApp com DDD</label>
+                        <input 
+                            type="tel" 
+                            id="whatsapp"
+                            required 
+                            inputmode="numeric"
+                            autocomplete="tel"
+                            placeholder="(XX) XXXXX-XXXX" 
+                            maxlength="15"
+                            minlength="14"
+                            oninput="mascaraWhatsApp(this)"
+                            class="w-full text-sm bg-alabaster border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue transition-colors"
+                        >
+                    </div>
+
+                    <div class="space-y-1.5 sm:col-span-2">
+                        <label for="cadastro-email" class="text-xs font-bold text-deepBlue uppercase tracking-wider block">E-mail de Acesso (Identidade Verificada)</label>
+                        <div class="relative">
+                            <input type="email" id="cadastro-email" readonly class="w-full text-sm bg-softSand/40 border border-softSand rounded-xl pl-4 pr-10 py-3 text-darkSlate/50 cursor-not-allowed font-medium focus:outline-none" title="Identidade protegida e vinculada ao seu login.">
+                            <div class="absolute inset-y-0 right-0 flex items-center pr-3 text-darkSlate/30">
+                                <i class="ph ph-lock-key-bold text-base"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4 pt-2 border-t border-softSand/60">
+                <h3 class="font-montserrat text-xs font-black text-terracotta uppercase tracking-widest flex items-center gap-2">
+                    <i class="ph ph-briefcase-bold text-base"></i> 2. Contexto de Carreira e Estilo de Vida
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label for="cadastro-profissao" class="text-xs font-bold text-deepBlue uppercase tracking-wider">Sua Profissão / Cargo</label>
+                        <input id="cadastro-profissao" type="text" required maxlength="100" autocomplete="organization-title" placeholder="Ex: Gerente, Autônomo, Estudante..." class="w-full text-sm bg-alabaster border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue transition-colors">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="cadastro-objetivo" class="text-xs font-bold text-deepBlue uppercase tracking-wider">Principal Objetivo Atual</label>
+                        <div class="relative">
+                            <select id="cadastro-objetivo" required class="w-full text-sm bg-alabaster border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue transition-colors appearance-none cursor-pointer pr-10">
+                                <option value="" disabled selected class="text-darkSlate/40">Selecione seu foco principal...</option>
+                                <option value="Liderar Reuniões Globais">Liderar Reuniões Globais</option>
+                                <option value="Passar em Entrevista Internacional">Passar em Entrevista Internacional</option>
+                                <option value="Realizar Apresentações/Keynotes">Realizar Apresentações/Keynotes</option>
+                                <option value="Negociações e Fechamento de Contratos">Negociações e Fechamento de Contratos</option>
+                                <option value="Socializar e Fazer Networking Internacional">Socializar e Fazer Networking Internacional</option>
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-darkSlate/50">
+                                <i class="ph ph-caret-down-bold"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4 pt-2 border-t border-softSand/60">
+                <h3 class="font-montserrat text-xs font-black text-terracotta uppercase tracking-widest flex items-center gap-2">
+                    <i class="ph ph-warning-circle-bold text-base"></i> 3. Diagnóstico de Fundação (Andragogia)
+                </h3>
+                <div class="space-y-1.5">
+                    <label for="cadastro-frustracao" class="text-xs font-bold text-deepBlue uppercase tracking-wider">Qual seu maior obstáculo ou frustração com o inglês em tentativas anteriores?</label>
+                    <textarea id="cadastro-frustracao" required rows="3" maxlength="1000" placeholder="Sinto que travo na hora de falar por medo de errar a gramática..." class="w-full text-sm bg-alabaster border border-softSand rounded-xl p-4 text-darkSlate placeholder-darkSlate/40 focus:outline-none focus:border-deepBlue resize-none transition-colors"></textarea>
+                </div>
+            </div>
+
+            <div class="pt-4">
+                <button type="submit" id="btn-salvar-cadastro" class="w-full bg-deepBlue hover:bg-darkSlate text-alabaster font-montserrat font-black text-xs py-4 rounded-xl uppercase tracking-wider transition-all shadow-md active:scale-[0.99]">
+                    Salvar Perfil e Acessar Painel
+                </button>
+            </div>
+
+        </form>
+    </main>
+
+    <footer class="text-center text-[9px] font-semibold text-softSand/30 uppercase tracking-widest mt-6 md:mt-0">
+        Método FALA — Conexão Segura e Criptografada
+    </footer>
+
+    <script>
+        const SUPABASE_URL = "https://vdijidtfmlskqyaxjlqx.supabase.co";
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWppZHRmbWxza3F5YXhqbHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTExMDIsImV4cCI6MjExMTIyNzEwMn0.NRkU-tBXMMzqjpipryxFAaYHfnff_5TZTVlmrb-DNJ4";;
+        
+        const falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const OBJETIVOS_PERMITIDOS = Object.freeze([
+            "Liderar Reuniões Globais",
+            "Passar em Entrevista Internacional",
+            "Realizar Apresentações/Keynotes",
+            "Negociações e Fechamento de Contratos",
+            "Socializar e Fazer Networking Internacional"
+        ]);
+
+        const DOMINIOS_AVATAR_PERMITIDOS = Object.freeze([
+            "lh3.googleusercontent.com",
+            "vdijidtfmlskqyaxjlqx.supabase.co"
+        ]);
+
+        let idUsuarioAutenticado = null;
+
+        function redirecionarPorCargo(tipoUsuario) {
+            if (tipoUsuario === 'professor' || tipoUsuario === 'admin') {
+                window.location.replace("professor.html");
+            } else {
+                window.location.replace("aluno.html");
+            }
+        }
+
+        function limparTextoLinhaUnica(texto) {
+            if (typeof texto !== 'string') return "";
+            return texto
+                .replace(/[\r\n\t\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, " ")
+                .replace(/\s{2,}/g, " ")
+                .trim();
+        }
+
+        function limparTextoMultilinha(texto) {
+            if (typeof texto !== 'string') return "";
+            return texto
+                .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, "")
+                .replace(/\r\n/g, "\n")
+                .trim();
+        }
+
+        function sanitizarUrlAvatar(rawUrl) {
+            if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+            try {
+                const url = new URL(rawUrl.trim());
+                if (url.protocol !== 'https:') return null;
+                if (!DOMINIOS_AVATAR_PERMITIDOS.includes(url.hostname)) return null;
+                return url.href.slice(0, 500);
+            } catch {
+                return null;
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const { data: { session }, error } = await falaDb.auth.getSession();
+
+            if (error || !session || !session.user) {
+                window.location.replace("index.html");
+                return;
+            }
+
+            idUsuarioAutenticado = session.user.id;
+
+            const { data: perfil, error: perfilError } = await falaDb
+                .from('perfis')
+                .select('cadastro_concluido, tipo_usuario, nome')
+                .eq('id', idUsuarioAutenticado)
+                .single();
+
+            if (perfilError || !perfil) {
+                window.location.replace("index.html");
+                return;
+            }
+
+            if (perfil.cadastro_concluido) {
+                redirecionarPorCargo(perfil.tipo_usuario);
+                return;
+            }
+
+            document.getElementById('cadastro-email').value = session.user.email || "";
+            
+            const nomeSugerido = limparTextoLinhaUnica(
+                perfil.nome || session.user.user_metadata?.full_name || ""
+            ).slice(0, 100);
+
+            if (nomeSugerido) {
+                document.getElementById('cadastro-nome').value = nomeSugerido;
+            }
+        });
+
+        function mascaraWhatsApp(input) {
+            let valor = input.value.replace(/\D/g, "").slice(0, 11);
+            if (valor.length === 0) { input.value = ""; return; }
+            if (valor.length <= 2) {
+                valor = "(" + valor;
+            } else if (valor.length <= 7) {
+                valor = "(" + valor.substring(0, 2) + ") " + valor.substring(2);
+            } else {
+                valor = "(" + valor.substring(0, 2) + ") " + valor.substring(2, 7) + "-" + valor.substring(7, 11);
+            }
+            input.value = valor;
+        }
+
+        async function salvarPerfil(event) {
+            event.preventDefault();
+            
+            const botao = document.getElementById('btn-salvar-cadastro');
+            if (botao.disabled) return;
+
+            const nomeInput = limparTextoLinhaUnica(document.getElementById('cadastro-nome').value);
+            const whatsappInput = document.getElementById('whatsapp').value.trim();
+            const profissaoInput = limparTextoLinhaUnica(document.getElementById('cadastro-profissao').value);
+            const objetivoInput = document.getElementById('cadastro-objetivo').value;
+            const frustracaoInput = limparTextoMultilinha(document.getElementById('cadastro-frustracao').value);
+
+            if (!nomeInput || nomeInput.length > 100) {
+                alert("Por favor, informe um nome válido.");
+                return;
+            }
+            if (!/^\(\d{2}\)\s\d{4,5}-\d{4}$/.test(whatsappInput)) {
+                alert("Por favor, informe um número de WhatsApp válido com DDD.");
+                return;
+            }
+            if (!profissaoInput || profissaoInput.length > 100) {
+                alert("Por favor, informe uma profissão válida.");
+                return;
+            }
+            if (!OBJETIVOS_PERMITIDOS.includes(objetivoInput)) {
+                alert("Por favor, selecione um objetivo válido da lista.");
+                return;
+            }
+            if (!frustracaoInput || frustracaoInput.length > 1000) {
+                alert("Por favor, preencha o diagnóstico respeitando o limite de caracteres.");
+                return;
+            }
+
+            botao.disabled = true;
+            botao.innerText = "SINCRO-ESTRUTURANDO DADOS...";
+
+            try {
+                const { data: { session } } = await falaDb.auth.getSession();
+                if (!session || !session.user) {
+                    window.location.replace("index.html");
+                    return;
+                }
+
+                const avatarSeguro = sanitizarUrlAvatar(session.user.user_metadata?.avatar_url);
+
+                const { data: perfilAtualizado, error: dbError } = await falaDb
+                    .from('perfis')
+                    .update({
+                        nome: nomeInput,
+                        whatsapp: whatsappInput,
+                        profissao: profissaoInput,
+                        objetivo: objetivoInput,
+                        frustracao: frustracaoInput,
+                        avatar_url: avatarSeguro,
+                        cadastro_concluido: true
+                    })
+                    .eq('id', session.user.id)
+                    .select('tipo_usuario')
+                    .single();
+
+                if (dbError) throw dbError;
+
+                redirecionarPorCargo(perfilAtualizado?.tipo_usuario);
+
+            } catch (error) {
+                console.error("Erro interno ao atualizar perfil:", error);
+                alert("Não foi possível salvar seus dados no momento. Verifique sua conexão e tente novamente.");
+                botao.disabled = false;
+                botao.innerText = "Salvar Perfil e Acessar Painel";
+            }
+        }
+    </script>
+</body>
+</html>
