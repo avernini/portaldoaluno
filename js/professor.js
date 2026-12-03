@@ -135,6 +135,9 @@
         // Aulas HTML (Upload / Código / Preview / Publicação)
         document.getElementById("tab-modo-arquivo")?.addEventListener("click", () => alternarModoHtml("arquivo"));
         document.getElementById("tab-modo-codigo")?.addEventListener("click", () => alternarModoHtml("codigo"));
+        document.getElementById("textarea-codigo-html")?.addEventListener("input", (e) => {
+            autoPreencherMetadadosDoHtml(e.target.value);
+        });
 
         const boxUpload = document.getElementById("box-upload-html");
         const inputHtml = document.getElementById("file-input-html");
@@ -736,6 +739,30 @@
         }
     }
 
+    function autoPreencherMetadadosDoHtml(htmlStr) {
+        if (!htmlStr || typeof htmlStr !== "string") return;
+        try {
+            const doc = new DOMParser().parseFromString(htmlStr, "text/html");
+            const inputTema = document.getElementById("tema-aula-material");
+            const inputResumo = document.getElementById("resumo-aula-material");
+
+            if (inputTema && !inputTema.value.trim()) {
+                const h1 = doc.querySelector("header h1") || doc.querySelector("h1");
+                const rawTitle = h1?.textContent || doc.title.replace(/^M[ÉE]TODO\s+FALA\s*[–-]\s*(Masterclass:\s*)?/i, "");
+                const tituloLimpo = FalaCore.limparTextoLinhaUnica(rawTitle, 200);
+                if (tituloLimpo) inputTema.value = tituloLimpo;
+            }
+
+            if (inputResumo && !inputResumo.value.trim()) {
+                const subtitulo = doc.querySelector("header h1 + p");
+                const resumoLimpo = FalaCore.limparTextoLinhaUnica(subtitulo?.textContent || "", 500);
+                if (resumoLimpo) inputResumo.value = resumoLimpo;
+            }
+        } catch {
+            // Ignora silenciosamente caso o HTML ainda esteja incompleto
+        }
+    }
+
     function lerArquivoHtmlSelecionado(file) {
         if (!/\.html?$/i.test(file.name)) {
             FalaCore.mostrarToast("Selecione um arquivo com extensão .html ou .htm.", "erro");
@@ -749,8 +776,9 @@
         const reader = new FileReader();
         reader.onload = () => {
             conteudoHtmlArquivoCarregado = String(reader.result || "");
+            autoPreencherMetadadosDoHtml(conteudoHtmlArquivoCarregado);
             document.getElementById("txt-dropzone-html").textContent = `Arquivo pronto: ${file.name} (${Math.ceil(file.size / 1024)} KB)`;
-            FalaCore.mostrarToast("Arquivo HTML carregado! Clique em Testar Preview se desejar.");
+            FalaCore.mostrarToast("Arquivo HTML carregado e título preenchido automaticamente!");
         };
         reader.onerror = () => {
             FalaCore.mostrarToast("Não foi possível ler o arquivo selecionado.", "erro");
@@ -773,6 +801,7 @@
     }
 
     function fecharPreviewHtml() {
+        try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
         const modal = document.getElementById("modal-preview-html");
         const iframe = document.getElementById("iframe-preview-html");
         iframe.srcdoc = "";

@@ -276,6 +276,7 @@
     }
 
     function fecharModalAulaHtml() {
+        try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
         document.getElementById("iframe-aula-aluno").srcdoc = "";
         document.getElementById("modal-aula-html-aluno").classList.add("hidden");
     }
