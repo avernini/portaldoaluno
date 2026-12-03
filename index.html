@@ -3,14 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co https://accounts.google.com; frame-src 'self' https://accounts.google.com; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co;">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Login - Método FALA</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-    
+
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="js/fala-core.js"></script>
 
     <script>
         tailwind.config = {
@@ -31,122 +36,186 @@
             }
         }
     </script>
-    
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="bg-deepBlue font-sans text-alabaster min-h-screen flex flex-col justify-center items-center px-4 py-8 select-none">
 
     <div class="w-full max-w-md flex flex-col my-auto">
-        
+
         <div class="text-center mb-8">
             <h1 class="font-montserrat text-5xl font-black tracking-widest text-terracotta leading-none">FALA</h1>
             <p class="text-xs font-semibold tracking-widest uppercase text-softSand/60 mt-2">Fluência Adulta</p>
         </div>
 
         <main class="bg-darkSlate border border-softSand/10 p-6 md:p-8 rounded-3xl shadow-2xl space-y-6 text-center">
-            
+
             <div class="space-y-1">
                 <h2 class="font-montserrat text-lg font-black text-alabaster uppercase tracking-wide">Ambiente de Estudos</h2>
-                <p class="text-xs font-medium text-softSand/60">Acesse sua jornada andragógica com apenas um clique.</p>
+                <p class="text-xs font-medium text-softSand/60">Acesse seu espaço individual autorizado pelo professor.</p>
+            </div>
+
+            <!-- Alerta de acesso restrito / erro -->
+            <div id="boxAvisoAcesso" class="hidden rounded-2xl border border-rose-500/40 bg-rose-950/40 p-4 text-left space-y-1.5">
+                <div class="flex items-center gap-2 text-rose-300 font-montserrat text-xs font-black uppercase tracking-wider">
+                    <i class="ph ph-shield-warning-bold text-base"></i>
+                    <span id="tituloAvisoAcesso">Acesso Restrito</span>
+                </div>
+                <p id="textoAvisoAcesso" class="text-xs text-softSand/80 leading-relaxed"></p>
             </div>
 
             <div class="py-4 flex flex-col items-center justify-center gap-3">
                 <div id="botaoGoogleContainer" class="w-full max-w-[320px] min-h-[44px] flex justify-center"></div>
-                <p id="statusLogin" class="text-xs font-medium text-terracotta hidden">Validando sessão segura...</p>
+                <p id="statusLogin" class="text-xs font-medium text-terracotta hidden">Validando credencial autorizada...</p>
             </div>
 
             <div class="border-t border-softSand/10 pt-4">
                 <p class="text-[11px] font-medium text-softSand/40 leading-relaxed">
-                    Ambiente seguro integrado à criptografia de identidades da Google.<br>
-                    Ao acessar, você concorda com os termos de evolução do Método FALA.
+                    Acesso exclusivo para estudantes convidados do Método FALA.<br>
+                    Identidade verificada com criptografia Google OAuth + Nonce.
                 </p>
             </div>
         </main>
     </div>
 
     <script>
-        // CONFIGURAÇÕES GERAIS - COLOQUE SUAS CHAVES AQUI:
-       const SUPABASE_URL      = "https://vdijidtfmlskqyaxjlqx.supabase.co";
-        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWppZHRmbWxza3F5YXhqbHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTExMDIsImV4cCI6MjExMTIyNzEwMn0.NRkU-tBXMMzqjpipryxFAaYHfnff_5TZTVlmrb-DNJ4";
-        const GOOGLE_CLIENT_ID  = "848575607789-sqn5a6v0ossciijg49afq0vc6ma14pmq.apps.googleusercontent.com";
-        
-        const falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        let autenticando = false;
+        (function () {
+            "use strict";
 
-        function inicializarAutenticacaoSegura() {
-            if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
-                google.accounts.id.initialize({
-                    client_id: GOOGLE_CLIENT_ID,
-                    callback: processarRespostaAutenticacao,
-                    auto_select: false
-                });
+            const falaDb = FalaCore.criarClienteSupabase();
+            let autenticando = false;
+            let nonceAtualOriginal = null;
+            let tentativasGsi = 0;
 
-                google.accounts.id.renderButton(
-                    document.getElementById("botaoGoogleContainer"),
-                    { 
-                        theme: "filled_blue", 
-                        size: "large", 
-                        text: "signin_with",
-                        shape: "pill",
-                        width: "320"
+            function exibirAviso(titulo, mensagem) {
+                const box = document.getElementById("boxAvisoAcesso");
+                const elTitulo = document.getElementById("tituloAvisoAcesso");
+                const elTexto = document.getElementById("textoAvisoAcesso");
+                elTitulo.textContent = titulo;
+                elTexto.textContent = mensagem;
+                box.classList.remove("hidden");
+            }
+
+            function ocultarAviso() {
+                document.getElementById("boxAvisoAcesso").classList.add("hidden");
+            }
+
+            async function validarPerfilExistente(user) {
+                const { data: perfil, error } = await falaDb
+                    .from("perfis")
+                    .select("id, tipo_usuario, cadastro_concluido, status")
+                    .eq("id", user.id)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (!perfil) {
+                    await falaDb.auth.signOut();
+                    if (window.google?.accounts?.id) {
+                        google.accounts.id.disableAutoSelect();
                     }
-                );
-            } else {
-                setTimeout(inicializarAutenticacaoSegura, 300);
+                    exibirAviso(
+                        "E-mail Não Autorizado",
+                        `A conta ${user.email || "selecionada"} ainda não possui convite ativo. Solicite ao seu professor a autorização deste e-mail no painel docente.`
+                    );
+                    return false;
+                }
+
+                if (perfil.status === "inativo") {
+                    await falaDb.auth.signOut();
+                    exibirAviso(
+                        "Acesso Pausado",
+                        "Sua matrícula consta como inativa no momento. Entre em contato com seu professor para reativar seu espaço."
+                    );
+                    return false;
+                }
+
+                FalaCore.redirecionarPorPerfil(perfil);
+                return true;
             }
-        }
 
-        window.addEventListener('DOMContentLoaded', inicializarAutenticacaoSegura);
-
-        async function processarRespostaAutenticacao(resposta) {
-            if (autenticando) return;
-            if (!resposta || !resposta.credential) {
-                alert("Falha de comunicação com o provedor de identidade do Google.");
-                return;
-            }
-
-            autenticando = true;
-            const statusEl = document.getElementById("statusLogin");
-            statusEl.classList.remove("hidden");
-
-            try {
-                const { data: authData, error: authError } = await falaDb.auth.signInWithIdToken({
-                    provider: 'google',
-                    token: resposta.credential
-                });
-
-                if (authError) throw authError;
-
-                const usuarioAutenticado = authData.user;
-                
-                // Consulta o perfil criado automaticamente pelo Trigger do banco
-                const { data: perfil, error: perfilError } = await falaDb
-                    .from('perfis')
-                    .select('tipo_usuario, cadastro_concluido')
-                    .eq('id', usuarioAutenticado.id)
-                    .single();
-
-                if (perfilError) throw perfilError;
-
-                if (!perfil.cadastro_concluido) {
-                    window.location.href = 'cadastro.html';
+            async function inicializarBotaoGoogle() {
+                if (!(window.google && google.accounts && google.accounts.id)) {
+                    if (++tentativasGsi > 40) {
+                        exibirAviso(
+                            "Falha ao Carregar Google",
+                            "Não foi possível carregar o componente de login do Google. Verifique bloqueadores de anúncio ou sua conexão e recarregue a página."
+                        );
+                        return;
+                    }
+                    setTimeout(inicializarBotaoGoogle, 250);
                     return;
                 }
 
-                if (perfil.tipo_usuario === 'professor' || perfil.tipo_usuario === 'admin') {
-                    window.location.href = 'professor.html';
-                } else {
-                    window.location.href = 'aluno.html';
+                const { nonceOriginal, nonceHash } = await FalaCore.gerarParNonce();
+                nonceAtualOriginal = nonceOriginal;
+
+                google.accounts.id.initialize({
+                    client_id: FalaCore.GOOGLE_CLIENT_ID,
+                    callback: processarRespostaAutenticacao,
+                    nonce: nonceHash,
+                    auto_select: false
+                });
+
+                const container = document.getElementById("botaoGoogleContainer");
+                container.innerHTML = "";
+                google.accounts.id.renderButton(container, {
+                    theme: "filled_blue",
+                    size: "large",
+                    text: "signin_with",
+                    shape: "pill",
+                    width: "320"
+                });
+            }
+
+            async function processarRespostaAutenticacao(resposta) {
+                if (autenticando) return;
+                if (!resposta || !resposta.credential) {
+                    exibirAviso("Falha de Autenticação", "Não recebemos a confirmação do Google. Tente novamente.");
+                    return;
                 }
 
-            } catch (err) {
-                autenticando = false;
-                statusEl.classList.add("hidden");
-                console.error("Erro no fluxo de autenticação:", err.message);
-                alert("Não foi possível validar sua sessão. Tente novamente.");
+                autenticando = true;
+                ocultarAviso();
+                const statusEl = document.getElementById("statusLogin");
+                statusEl.classList.remove("hidden");
+
+                try {
+                    const { data: authData, error: authError } = await falaDb.auth.signInWithIdToken({
+                        provider: "google",
+                        token: resposta.credential,
+                        nonce: nonceAtualOriginal
+                    });
+
+                    if (authError || !authData?.user) {
+                        throw authError || new Error("Sessão inválida.");
+                    }
+
+                    const redirecionou = await validarPerfilExistente(authData.user);
+                    if (!redirecionou) {
+                        autenticando = false;
+                        statusEl.classList.add("hidden");
+                        await inicializarBotaoGoogle();
+                    }
+                } catch (err) {
+                    autenticando = false;
+                    statusEl.classList.add("hidden");
+                    exibirAviso("Erro na Validação", "Não foi possível validar sua sessão agora. Tente novamente.");
+                    await inicializarBotaoGoogle();
+                }
             }
-        }
+
+            window.addEventListener("DOMContentLoaded", async () => {
+                try {
+                    const { data: { session } } = await falaDb.auth.getSession();
+                    if (session?.user) {
+                        const redirecionou = await validarPerfilExistente(session.user);
+                        if (redirecionou) return;
+                    }
+                } catch {
+                    // Segue para renderizar botão de login normalmente
+                }
+                await inicializarBotaoGoogle();
+            });
+        })();
     </script>
 </body>
 </html>

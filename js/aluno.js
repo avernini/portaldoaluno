@@ -1,0 +1,795 @@
+/**
+ * Portal do Aluno — Método FALA
+ * Histórico de Aulas HTML em Sandbox, Gravador Nativo de Fala e Chat Realtime.
+ */
+(function () {
+    "use strict";
+
+    const falaDb = FalaCore.criarClienteSupabase();
+    const esc = FalaCore.escapeHtml;
+
+    let perfilAluno = null;
+    let docenteResponsavel = null;
+    let cacheAulasMateriais = [];
+    let cacheTarefas = [];
+    let cacheEntregas = [];
+    let abaAtual = "inicio";
+
+    // Controle de gravação ativa no navegador
+    let mediaRecorderAtivo = null;
+    let streamMicrofoneAtivo = null;
+    let timerGravacaoInterval = null;
+    const gravacoesPorTarefa = new Map(); // tarefaId -> { blob, url, mimeType, ext }
+
+    // =========================================================================
+    // INICIALIZAÇÃO E CONTROLE DE ACESSO DO ALUNO
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", async () => {
+        configurarEventosEstaticos();
+
+        try {
+            const { data: { session }, error: sessionError } = await falaDb.auth.getSession();
+            if (sessionError || !session?.user) {
+                window.location.replace("index.html");
+                return;
+            }
+
+            const { data: perfil, error: perfilError } = await falaDb
+                .from("perfis")
+                .select("id, email, tipo_usuario, nome, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, aulas_concluidas, total_aulas_contrato, objetivo, status")
+                .eq("id", session.user.id)
+                .maybeSingle();
+
+            if (perfilError || !perfil || perfil.status === "inativo") {
+                await falaDb.auth.signOut();
+                window.location.replace("index.html");
+                return;
+            }
+
+            if (perfil.tipo_usuario === "professor") {
+                window.location.replace("professor.html");
+                return;
+            }
+
+            if (!perfil.cadastro_concluido) {
+                window.location.replace("cadastro.html");
+                return;
+            }
+
+            perfilAluno = perfil;
+            document.getElementById("app-body").classList.remove("hidden");
+
+            preencherCabecalhoEPainelInicial();
+
+            await Promise.all([
+                carregarDocenteResponsavel(),
+                carregarHistoricoAulas(),
+                carregarLaboratorioFala(),
+                carregarMensagensChat()
+            ]);
+
+            inicializarRealtimeAluno();
+        } catch {
+            window.location.replace("index.html");
+        }
+    });
+
+    function configurarEventosEstaticos() {
+        document.getElementById("btn-mobile-menu-aluno")?.addEventListener("click", () => {
+            const sb = document.getElementById("sidebar-aluno");
+            sb?.classList.toggle("hidden");
+            sb?.classList.toggle("flex");
+        });
+
+        document.querySelectorAll(".nav-btn-aluno").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                alternarAbaAluno(btn.dataset.aba);
+                if (window.innerWidth < 1024) {
+                    const sb = document.getElementById("sidebar-aluno");
+                    sb?.classList.add("hidden");
+                    sb?.classList.remove("flex");
+                }
+            });
+        });
+
+        document.getElementById("btn-atalho-ver-historico")?.addEventListener("click", () => alternarAbaAluno("aulas"));
+        document.getElementById("btn-atalho-ir-lab")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
+
+        document.getElementById("btn-logout-aluno")?.addEventListener("click", async () => {
+            pararMicrofoneSeAtivo();
+            await falaDb.auth.signOut();
+            window.location.replace("index.html");
+        });
+
+        document.getElementById("btn-fechar-aula-modal-aluno")?.addEventListener("click", fecharModalAulaHtml);
+        document.getElementById("form-chat-aluno")?.addEventListener("submit", enviarMensagemAoProfessor);
+    }
+
+    // =========================================================================
+    // 1. MEU ESPAÇO (SAUDAÇÃO, PRÓXIMA AULA, SALA E PROGRESSO)
+    // =========================================================================
+    function preencherCabecalhoEPainelInicial() {
+        const nomeCompleto = FalaCore.limparTextoLinhaUnica(perfilAluno.nome || "Estudante", 100);
+        const primeiroNome = nomeCompleto.split(" ")[0] || "Estudante";
+
+        document.getElementById("aluno-header-nome").textContent = primeiroNome;
+        document.getElementById("aluno-avatar-fallback").textContent = primeiroNome.charAt(0).toUpperCase();
+        document.getElementById("saudacao-principal-aluno").textContent = `Olá, ${primeiroNome}!`;
+        document.getElementById("aluno-badge-cefr").textContent = `Nível ${perfilAluno.nivel_cefr || "A1"}`;
+
+        if (perfilAluno.objetivo) {
+            document.getElementById("sidebar-objetivo-aluno").textContent = perfilAluno.objetivo;
+        }
+
+        const avatarSeguro = FalaCore.validarUrlAvatar(perfilAluno.avatar_url);
+        if (avatarSeguro) {
+            const img = document.getElementById("aluno-header-avatar");
+            img.src = avatarSeguro;
+            img.classList.remove("hidden");
+            document.getElementById("aluno-avatar-fallback").classList.add("hidden");
+        }
+
+        // Próxima Aula e Sala Ao Vivo
+        const txtHorario = document.getElementById("txt-proximo-horario");
+        const txtStatusAula = document.getElementById("txt-status-proxima-aula");
+        if (perfilAluno.horario_fixo) {
+            txtHorario.textContent = perfilAluno.horario_fixo;
+            const dias = FalaCore.extrairDiasSemana(perfilAluno.horario_fixo);
+            const hoje = new Date().getDay();
+            if (dias.includes(hoje)) {
+                txtStatusAula.textContent = "Hoje é dia de encontro ao vivo! Prepare seu fone e microfone.";
+            } else {
+                txtStatusAula.textContent = "Seu link fixo está pronto para o próximo encontro programado.";
+            }
+        } else {
+            txtHorario.textContent = "Agenda em definição com o professor";
+        }
+
+        const containerSala = document.getElementById("container-botao-sala");
+        const linkSala = FalaCore.validarUrlHttps(perfilAluno.link_aula, 500);
+        containerSala.innerHTML = "";
+
+        if (linkSala) {
+            const a = document.createElement("a");
+            a.href = linkSala;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.className = "inline-flex items-center justify-center gap-2.5 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs px-6 py-4 rounded-2xl uppercase tracking-wider shadow-lg transition-all";
+            a.innerHTML = `<i class="ph ph-video-camera-bold text-lg"></i> Entrar na Sala Ao Vivo`;
+            containerSala.appendChild(a);
+        } else {
+            const aviso = document.createElement("span");
+            aviso.className = "inline-flex items-center gap-2 bg-white/10 text-softSand/80 text-xs font-semibold px-4 py-3 rounded-xl";
+            aviso.innerHTML = `<i class="ph ph-clock text-base text-terracotta"></i> O link da sua sala será disponibilizado pelo professor em breve.`;
+            containerSala.appendChild(aviso);
+        }
+
+        // Progresso do Pacote
+        const concluidas = Math.max(0, Number(perfilAluno.aulas_concluidas) || 0);
+        const total = Math.max(1, Number(perfilAluno.total_aulas_contrato) || 24);
+        const pct = Math.min(100, Math.round((concluidas / total) * 100));
+        const restantes = Math.max(0, total - concluidas);
+
+        document.getElementById("kpi-aulas-feitas").textContent = `${concluidas} / ${total}`;
+        document.getElementById("kpi-percentual-pacote").textContent = `${pct}%`;
+        document.getElementById("barra-progresso-pacote").style.width = `${pct}%`;
+        document.getElementById("kpi-aulas-restantes").textContent = restantes > 0
+            ? `Restam ${restantes} encontro(s) neste ciclo.`
+            : "Ciclo atual concluído! Fale com seu professor sobre a renovação.";
+    }
+
+    // =========================================================================
+    // 2. HISTÓRICO DE AULAS & VISUALIZADOR ISOLADO HTML
+    // =========================================================================
+    async function carregarHistoricoAulas() {
+        const { data, error } = await falaDb
+            .from("materiais")
+            .select("*")
+            .eq("aluno_id", perfilAluno.id)
+            .order("numero_aula", { ascending: false, nullsFirst: false })
+            .order("data_aula", { ascending: false })
+            .order("criado_em", { ascending: false });
+
+        if (error) return;
+        cacheAulasMateriais = data || [];
+
+        document.getElementById("contador-aulas-menu").textContent = String(cacheAulasMateriais.length);
+
+        if (cacheAulasMateriais.length > 0) {
+            const ultima = cacheAulasMateriais[0];
+            const prefixo = ultima.numero_aula ? `Aula ${String(ultima.numero_aula).padStart(2, "0")} — ` : "";
+            document.getElementById("atalho-ultima-aula-titulo").textContent = `${prefixo}${ultima.titulo || ultima.tema}`;
+            document.getElementById("atalho-ultima-aula-resumo").textContent = ultima.resumo || "Clique abaixo para abrir e interagir com o material completo desta aula.";
+        }
+
+        renderTimelineAulas();
+    }
+
+    function renderTimelineAulas() {
+        const container = document.getElementById("timeline-aulas-aluno");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (cacheAulasMateriais.length === 0) {
+            container.innerHTML = `
+                <div class="bg-white border border-softSand rounded-3xl p-10 text-center space-y-2 shadow-xs">
+                    <i class="ph ph-books text-3xl text-terracotta"></i>
+                    <p class="font-montserrat text-sm font-black text-deepBlue uppercase">Seu histórico começa na primeira aula</p>
+                    <p class="text-xs text-darkSlate/60 max-w-md mx-auto">Após cada encontro, seu professor publicará aqui o material interativo para você revisar quando quiser.</p>
+                </div>
+            `;
+            return;
+        }
+
+        cacheAulasMateriais.forEach((aula) => {
+            const dataFmt = aula.data_aula
+                ? aula.data_aula.split("-").reverse().join("/")
+                : (aula.data || new Date(aula.criado_em).toLocaleDateString("pt-BR"));
+
+            const numLabel = aula.numero_aula
+                ? `Aula ${String(aula.numero_aula).padStart(2, "0")}`
+                : "Material";
+
+            const card = document.createElement("article");
+            card.className = "bg-white border border-softSand hover:border-terracotta/50 rounded-3xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all";
+            card.innerHTML = `
+                <div class="space-y-2 min-w-0">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <span class="bg-deepBlue text-white font-montserrat font-black text-[10px] px-2.5 py-1 rounded-lg uppercase">${esc(numLabel)}</span>
+                        <span class="text-xs font-bold text-darkSlate/50">${esc(dataFmt)}</span>
+                    </div>
+                    <h2 class="font-montserrat text-base font-black text-deepBlue uppercase tracking-wide">${esc(aula.titulo || aula.tema)}</h2>
+                    ${aula.resumo ? `<p class="text-xs text-darkSlate/70 leading-relaxed">${esc(aula.resumo)}</p>` : ""}
+                </div>
+                <div class="shrink-0">
+                    <button type="button" class="btn-abrir-aula-aluno w-full sm:w-auto bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs px-5 py-3.5 rounded-2xl uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 transition-all">
+                        <i class="ph ph-play-circle-bold text-lg"></i> Abrir Aula
+                    </button>
+                </div>
+            `;
+
+            card.querySelector(".btn-abrir-aula-aluno")?.addEventListener("click", () => abrirAulaInterativa(aula, numLabel));
+            container.appendChild(card);
+        });
+    }
+
+    async function abrirAulaInterativa(aula, numLabel) {
+        if (!aula.arquivo_path) {
+            const linkExterno = FalaCore.validarUrlHttps(aula.url_externa || aula.link_url);
+            if (linkExterno) window.open(linkExterno, "_blank", "noopener,noreferrer");
+            return;
+        }
+
+        try {
+            FalaCore.mostrarToast("Carregando aula interativa...");
+            const { data: blob, error } = await falaDb.storage.from("materiais").download(aula.arquivo_path);
+            if (error || !blob) throw error;
+
+            const htmlConteudo = await blob.text();
+            document.getElementById("badge-num-aula-modal").textContent = numLabel;
+            document.getElementById("titulo-aula-modal-aluno").textContent = aula.titulo || aula.tema || "Aula";
+            document.getElementById("iframe-aula-aluno").srcdoc = htmlConteudo;
+            document.getElementById("modal-aula-html-aluno").classList.remove("hidden");
+        } catch {
+            FalaCore.mostrarToast("Não foi possível abrir o material da aula agora.", "erro");
+        }
+    }
+
+    function fecharModalAulaHtml() {
+        document.getElementById("iframe-aula-aluno").srcdoc = "";
+        document.getElementById("modal-aula-html-aluno").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 3. LABORATÓRIO DE FALA (GRAVADOR DE VOZ NO NAVEGADOR + ENTREGAS)
+    // =========================================================================
+    async function carregarLaboratorioFala() {
+        const [tarefasRes, entregasRes] = await Promise.all([
+            falaDb.from("tarefas").select("*").eq("aluno_id", perfilAluno.id).order("criado_em", { ascending: false }),
+            falaDb.from("entregas").select("*, tarefas(titulo, descricao)").eq("aluno_id", perfilAluno.id).order("entregue_em", { ascending: false })
+        ]);
+
+        cacheTarefas = tarefasRes.data || [];
+        cacheEntregas = entregasRes.data || [];
+
+        const idsTarefasEntregues = new Set(cacheEntregas.map((e) => e.tarefa_id));
+        const pendentes = cacheTarefas.filter((t) => !idsTarefasEntregues.has(t.id));
+
+        const badgeMenu = document.getElementById("badge-tarefas-pendentes");
+        if (pendentes.length > 0) {
+            badgeMenu.textContent = String(pendentes.length);
+            badgeMenu.classList.remove("hidden");
+            document.getElementById("atalho-lab-titulo").textContent = `${pendentes.length} Prática(s) Aguardando Sua Voz`;
+            document.getElementById("atalho-lab-desc").textContent = `Próximo desafio: "${pendentes[0].titulo}".`;
+        } else {
+            badgeMenu.classList.add("hidden");
+            document.getElementById("atalho-lab-titulo").textContent = "Laboratório em Dia!";
+            document.getElementById("atalho-lab-desc").textContent = "Você não possui gravações pendentes no momento.";
+        }
+
+        renderTarefasPendentes(pendentes);
+        await renderEntregasRealizadas(cacheEntregas);
+    }
+
+    function renderTarefasPendentes(pendentes) {
+        const container = document.getElementById("lista-tarefas-pendentes-aluno");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (pendentes.length === 0) {
+            container.innerHTML = `
+                <div class="bg-white border border-softSand rounded-3xl p-8 text-center space-y-1 shadow-xs">
+                    <p class="font-montserrat text-xs font-black text-deepBlue uppercase">Nenhuma prática pendente</p>
+                    <p class="text-xs text-darkSlate/55">Bom trabalho! Quando o professor enviar um novo desafio oral, ele aparecerá aqui.</p>
+                </div>
+            `;
+            return;
+        }
+
+        pendentes.forEach((tarefa) => {
+            const prazoFmt = tarefa.prazo ? new Date(tarefa.prazo).toLocaleDateString("pt-BR") : null;
+            const card = document.createElement("div");
+            card.className = "bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-5";
+            card.innerHTML = `
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 class="font-montserrat text-base font-black text-deepBlue uppercase">${esc(tarefa.titulo)}</h3>
+                        ${prazoFmt ? `<span class="text-[10px] font-bold bg-alabaster border border-softSand px-2.5 py-1 rounded-lg text-darkSlate/70">Sugerido até ${esc(prazoFmt)}</span>` : ""}
+                    </div>
+                    <p class="text-xs text-darkSlate/80 leading-relaxed whitespace-pre-line">${esc(tarefa.descricao || "")}</p>
+                </div>
+
+                <!-- Painel de Gravação -->
+                <div class="bg-alabaster/70 border border-softSand rounded-2xl p-4 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" class="btn-gravar bg-terracotta hover:bg-[#c44e2d] text-white text-xs font-montserrat font-black px-4 py-2.5 rounded-xl uppercase tracking-wider flex items-center gap-2 shadow-sm">
+                                <i class="ph ph-microphone-bold text-base"></i> Gravar Voz
+                            </button>
+                            <button type="button" class="btn-parar hidden bg-rose-600 hover:bg-rose-700 text-white text-xs font-montserrat font-black px-4 py-2.5 rounded-xl uppercase tracking-wider flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-white rec-dot"></span> Parar (<span class="txt-timer">00:00</span>)
+                            </button>
+                        </div>
+
+                        <label class="cursor-pointer text-[11px] font-bold text-deepBlue hover:text-terracotta underline flex items-center gap-1">
+                            <i class="ph ph-upload-simple-bold"></i> Ou anexar áudio pronto
+                            <input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm" class="input-upload-audio hidden">
+                        </label>
+                    </div>
+
+                    <div class="box-preview-audio hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-softSand">
+                        <audio controls class="player-preview h-10 w-full sm:max-w-xs"></audio>
+                        <button type="button" class="btn-descartar-audio text-[11px] font-bold text-rose-600 hover:underline self-start sm:self-center">
+                            Descartar e regravar
+                        </button>
+                    </div>
+
+                    <input type="text" maxlength="500" placeholder="Alguma observação opcional sobre sua prática?" class="input-nota-entrega w-full text-xs bg-white border border-softSand rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-deepBlue">
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="button" class="btn-enviar-entrega bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs px-6 py-3.5 rounded-xl uppercase tracking-wider shadow-sm">
+                        Enviar Gravação ao Professor
+                    </button>
+                </div>
+            `;
+
+            vincularControlesGravacaoCard(card, tarefa);
+            container.appendChild(card);
+        });
+    }
+
+    function escolherMimeGravacaoSuportado() {
+        const candidatos = [
+            { mime: "audio/webm;codecs=opus", base: "audio/webm", ext: "webm" },
+            { mime: "audio/webm", base: "audio/webm", ext: "webm" },
+            { mime: "audio/mp4", base: "audio/mp4", ext: "m4a" },
+            { mime: "audio/ogg;codecs=opus", base: "audio/ogg", ext: "ogg" }
+        ];
+        if (typeof MediaRecorder === "undefined") return null;
+        for (const c of candidatos) {
+            if (!MediaRecorder.isTypeSupported || MediaRecorder.isTypeSupported(c.mime)) {
+                return c;
+            }
+        }
+        return { mime: "", base: "audio/webm", ext: "webm" };
+    }
+
+    function pararMicrofoneSeAtivo() {
+        if (timerGravacaoInterval) {
+            clearInterval(timerGravacaoInterval);
+            timerGravacaoInterval = null;
+        }
+        if (mediaRecorderAtivo && mediaRecorderAtivo.state !== "inactive") {
+            try { mediaRecorderAtivo.stop(); } catch { /* ignore */ }
+        }
+        if (streamMicrofoneAtivo) {
+            streamMicrofoneAtivo.getTracks().forEach((t) => t.stop());
+            streamMicrofoneAtivo = null;
+        }
+    }
+
+    function vincularControlesGravacaoCard(card, tarefa) {
+        const btnGravar = card.querySelector(".btn-gravar");
+        const btnParar = card.querySelector(".btn-parar");
+        const txtTimer = card.querySelector(".txt-timer");
+        const inputUpload = card.querySelector(".input-upload-audio");
+        const boxPreview = card.querySelector(".box-preview-audio");
+        const playerPreview = card.querySelector(".player-preview");
+        const btnDescartar = card.querySelector(".btn-descartar-audio");
+        const inputNota = card.querySelector(".input-nota-entrega");
+        const btnEnviar = card.querySelector(".btn-enviar-entrega");
+
+        function definirAudioPronto(blob, baseMime, ext) {
+            const anterior = gravacoesPorTarefa.get(tarefa.id);
+            if (anterior?.url) URL.revokeObjectURL(anterior.url);
+
+            const url = URL.createObjectURL(blob);
+            gravacoesPorTarefa.set(tarefa.id, { blob, url, mimeType: baseMime, ext });
+            playerPreview.src = url;
+            boxPreview.classList.remove("hidden");
+        }
+
+        btnGravar.addEventListener("click", async () => {
+            pararMicrofoneSeAtivo();
+            const formato = escolherMimeGravacaoSuportado();
+            if (!formato || !navigator.mediaDevices?.getUserMedia) {
+                FalaCore.mostrarToast("Seu navegador não suporta gravação direta. Use a opção de anexar áudio.", "aviso");
+                return;
+            }
+
+            try {
+                streamMicrofoneAtivo = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const opcoes = formato.mime ? { mimeType: formato.mime } : undefined;
+                const recorder = new MediaRecorder(streamMicrofoneAtivo, opcoes);
+                mediaRecorderAtivo = recorder;
+                const chunks = [];
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                recorder.onstop = () => {
+                    if (streamMicrofoneAtivo) {
+                        streamMicrofoneAtivo.getTracks().forEach((t) => t.stop());
+                        streamMicrofoneAtivo = null;
+                    }
+                    btnParar.classList.add("hidden");
+                    btnGravar.classList.remove("hidden");
+                    if (chunks.length > 0) {
+                        const tipoReal = (recorder.mimeType || formato.base).split(";")[0] || formato.base;
+                        const blobFinal = new Blob(chunks, { type: tipoReal });
+                        if (blobFinal.size > 10 * 1024 * 1024) {
+                            FalaCore.mostrarToast("A gravação ultrapassou o limite de 10 MB. Grave um áudio mais curto.", "erro");
+                            return;
+                        }
+                        definirAudioPronto(blobFinal, tipoReal, formato.ext);
+                    }
+                };
+
+                recorder.start();
+                btnGravar.classList.add("hidden");
+                btnParar.classList.remove("hidden");
+
+                let segundos = 0;
+                txtTimer.textContent = "00:00";
+                timerGravacaoInterval = setInterval(() => {
+                    segundos++;
+                    const m = String(Math.floor(segundos / 60)).padStart(2, "0");
+                    const s = String(segundos % 60).padStart(2, "0");
+                    txtTimer.textContent = `${m}:${s}`;
+                    if (segundos >= 300) {
+                        pararMicrofoneSeAtivo();
+                    }
+                }, 1000);
+            } catch {
+                FalaCore.mostrarToast("Permita o acesso ao microfone no navegador para gravar sua fala.", "erro");
+            }
+        });
+
+        btnParar.addEventListener("click", () => {
+            pararMicrofoneSeAtivo();
+        });
+
+        inputUpload.addEventListener("change", () => {
+            const file = inputUpload.files?.[0];
+            if (!file) return;
+            if (file.size > 10 * 1024 * 1024) {
+                FalaCore.mostrarToast("O arquivo de áudio deve ter no máximo 10 MB.", "erro");
+                inputUpload.value = "";
+                return;
+            }
+            const extMatch = file.name.match(/\.([a-z0-9]+)$/i);
+            const ext = extMatch ? extMatch[1].toLowerCase() : "mp3";
+            const baseMime = (file.type || "audio/mpeg").split(";")[0];
+            definirAudioPronto(file, baseMime, ext);
+        });
+
+        btnDescartar.addEventListener("click", () => {
+            const atual = gravacoesPorTarefa.get(tarefa.id);
+            if (atual?.url) URL.revokeObjectURL(atual.url);
+            gravacoesPorTarefa.delete(tarefa.id);
+            playerPreview.src = "";
+            boxPreview.classList.add("hidden");
+            inputUpload.value = "";
+        });
+
+        btnEnviar.addEventListener("click", async () => {
+            if (btnEnviar.disabled) return;
+            const itemAudio = gravacoesPorTarefa.get(tarefa.id);
+            if (!itemAudio?.blob) {
+                FalaCore.mostrarToast("Grave sua voz ou anexe um arquivo de áudio antes de enviar.", "aviso");
+                return;
+            }
+
+            const notaTexto = FalaCore.limparTextoLinhaUnica(inputNota.value, 500) || null;
+            btnEnviar.disabled = true;
+            btnEnviar.textContent = "ENVIANDO ÁUDIO...";
+
+            try {
+                const storagePath = `${perfilAluno.id}/${tarefa.id}-${Date.now()}.${itemAudio.ext}`;
+                const { error: upErr } = await falaDb.storage
+                    .from("entregas")
+                    .upload(storagePath, itemAudio.blob, {
+                        contentType: itemAudio.mimeType,
+                        upsert: false
+                    });
+
+                if (upErr) throw upErr;
+
+                const { error: insErr } = await falaDb.from("entregas").insert([{
+                    tarefa_id: tarefa.id,
+                    aluno_id: perfilAluno.id,
+                    arquivo_path: storagePath,
+                    resposta_texto: notaTexto,
+                    status: "aguardando_correcao"
+                }]);
+
+                if (insErr) throw insErr;
+
+                if (itemAudio.url) URL.revokeObjectURL(itemAudio.url);
+                gravacoesPorTarefa.delete(tarefa.id);
+
+                FalaCore.mostrarToast("Gravação enviada com sucesso ao seu professor!");
+                await carregarLaboratorioFala();
+            } catch {
+                FalaCore.mostrarToast("Não foi possível enviar sua gravação. Tente novamente.", "erro");
+                btnEnviar.disabled = false;
+                btnEnviar.textContent = "Enviar Gravação ao Professor";
+            }
+        });
+    }
+
+    async function renderEntregasRealizadas(entregas) {
+        const container = document.getElementById("lista-entregas-realizadas-aluno");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (entregas.length === 0) {
+            container.innerHTML = `<p class="text-xs text-darkSlate/45 py-6 text-center">Suas práticas enviadas e os feedbacks do professor aparecerão aqui.</p>`;
+            return;
+        }
+
+        for (const ent of entregas) {
+            const corrigida = ent.status === "corrigida";
+            const titulo = ent.tarefas?.titulo || "Prática Oral";
+            const dataFmt = new Date(ent.entregue_em).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric"
+            });
+
+            let signedUrl = null;
+            if (ent.arquivo_path) {
+                const { data: signed } = await falaDb.storage.from("entregas").createSignedUrl(ent.arquivo_path, 3600);
+                signedUrl = signed?.signedUrl || null;
+            }
+
+            const card = document.createElement("div");
+            card.className = "bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-4";
+            card.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-montserrat text-sm font-black text-deepBlue uppercase">${esc(titulo)}</h3>
+                        <span class="text-[11px] text-darkSlate/50">Enviado em ${esc(dataFmt)}</span>
+                    </div>
+                    ${corrigida
+                        ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-3 py-1 rounded-full uppercase">Avaliada pelo Professor</span>`
+                        : `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-3 py-1 rounded-full uppercase">Aguardando Avaliação</span>`
+                    }
+                </div>
+
+                ${signedUrl ? `<audio controls preload="metadata" src="${esc(signedUrl)}" class="h-10 w-full sm:max-w-sm"></audio>` : ""}
+
+                ${corrigida && ent.feedback_professor
+                    ? `<div class="bg-alabaster border-l-4 border-terracotta rounded-2xl p-4 space-y-1">
+                        <p class="text-[10px] font-montserrat font-black uppercase text-terracotta tracking-wider">Feedback do Professor</p>
+                        <p class="text-xs text-darkSlate leading-relaxed whitespace-pre-line">${esc(ent.feedback_professor)}</p>
+                       </div>`
+                    : ""
+                }
+            `;
+            container.appendChild(card);
+        }
+    }
+
+    // =========================================================================
+    // 4. CHAT COM O PROFESSOR (REALTIME)
+    // =========================================================================
+    async function carregarDocenteResponsavel() {
+        const { data } = await falaDb.rpc("obter_docente_responsavel");
+        if (Array.isArray(data) && data.length > 0) {
+            docenteResponsavel = data[0];
+            const nomeProf = FalaCore.limparTextoLinhaUnica(docenteResponsavel.nome || "Professor Método FALA", 80);
+            document.getElementById("docente-chat-nome").textContent = nomeProf;
+            document.getElementById("docente-chat-avatar").textContent = nomeProf.charAt(0).toUpperCase();
+        }
+    }
+
+    async function carregarMensagensChat() {
+        const { data: mensagens, error } = await falaDb
+            .from("mensagens")
+            .select("*")
+            .eq("aluno_id", perfilAluno.id)
+            .eq("apagada", false)
+            .order("criado_em", { ascending: true });
+
+        if (error) return;
+        renderMensagensChatAluno(mensagens || []);
+
+        const temNaoLida = (mensagens || []).some((m) => m.recebido_por === perfilAluno.id && !m.lida);
+        if (abaAtual === "chat") {
+            marcarMensagensProfessorComoLidas(mensagens || []);
+        } else if (temNaoLida) {
+            document.getElementById("badge-msg-professor")?.classList.remove("hidden");
+        }
+    }
+
+    async function marcarMensagensProfessorComoLidas(mensagens) {
+        const idsNaoLidas = mensagens
+            .filter((m) => m.recebido_por === perfilAluno.id && !m.lida)
+            .map((m) => m.id);
+
+        if (idsNaoLidas.length > 0) {
+            await falaDb.from("mensagens").update({ lida: true }).in("id", idsNaoLidas);
+        }
+        document.getElementById("badge-msg-professor")?.classList.add("hidden");
+    }
+
+    function renderMensagensChatAluno(mensagens) {
+        const container = document.getElementById("corpo-chat-aluno");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (mensagens.length === 0) {
+            container.innerHTML = `<p class="text-xs text-darkSlate/40 text-center py-10">Envie uma mensagem para falar diretamente com seu professor.</p>`;
+            return;
+        }
+
+        mensagens.forEach((msg) => {
+            const souEu = msg.enviado_por === perfilAluno.id;
+            const wrapper = document.createElement("div");
+            wrapper.className = `flex flex-col w-full max-w-[82%] ${souEu ? "ml-auto items-end" : "mr-auto items-start"}`;
+
+            const balao = document.createElement("div");
+            balao.className = `p-3 rounded-2xl text-xs leading-relaxed ${souEu ? "bg-terracotta text-white rounded-br-none" : "bg-deepBlue text-softSand rounded-bl-none"}`;
+            balao.textContent = msg.texto;
+
+            const hora = document.createElement("span");
+            hora.className = "text-[9px] text-darkSlate/40 mt-1 px-1";
+            hora.textContent = new Date(msg.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+            wrapper.appendChild(balao);
+            wrapper.appendChild(hora);
+            container.appendChild(wrapper);
+        });
+
+        container.scrollTop = container.scrollHeight;
+    }
+
+    async function enviarMensagemAoProfessor(event) {
+        event.preventDefault();
+        if (!docenteResponsavel?.id) {
+            await carregarDocenteResponsavel();
+        }
+        if (!docenteResponsavel?.id) {
+            FalaCore.mostrarToast("Professor indisponível no momento.", "erro");
+            return;
+        }
+
+        const input = document.getElementById("input-chat-aluno");
+        const btn = document.getElementById("btn-enviar-chat-aluno");
+        const texto = FalaCore.limparTextoMultilinha(input.value, 2000);
+        if (!texto || btn.disabled) return;
+
+        input.value = "";
+        btn.disabled = true;
+
+        try {
+            const { error } = await falaDb.from("mensagens").insert([{
+                aluno_id: perfilAluno.id,
+                enviado_por: perfilAluno.id,
+                recebido_por: docenteResponsavel.id,
+                texto
+            }]);
+            if (error) throw error;
+            await carregarMensagensChat();
+        } catch {
+            input.value = texto;
+            FalaCore.mostrarToast("Não foi possível enviar sua mensagem.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function inicializarRealtimeAluno() {
+        falaDb
+            .channel("aluno-hub-realtime")
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens", filter: `aluno_id=eq.${perfilAluno.id}` }, (payload) => {
+                carregarMensagensChat();
+                if (payload.new?.enviado_por !== perfilAluno.id && abaAtual !== "chat") {
+                    document.getElementById("badge-msg-professor")?.classList.remove("hidden");
+                    FalaCore.mostrarToast("Nova mensagem do seu professor!");
+                }
+            })
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "entregas", filter: `aluno_id=eq.${perfilAluno.id}` }, (payload) => {
+                if (payload.new?.status === "corrigida") {
+                    carregarLaboratorioFala();
+                    FalaCore.mostrarToast("Seu professor avaliou sua gravação no Laboratório!");
+                }
+            })
+            .subscribe();
+    }
+
+    // =========================================================================
+    // NAVEGAÇÃO ENTRE ABAS DO ALUNO
+    // =========================================================================
+    function alternarAbaAluno(abaAlvo) {
+        abaAtual = abaAlvo;
+        const abas = ["inicio", "aulas", "laboratorio", "chat"];
+
+        abas.forEach((aba) => {
+            const el = document.getElementById(`aba-${aba}`);
+            if (el) {
+                el.classList.add("hidden");
+                el.classList.remove("flex");
+            }
+
+            const btn = document.getElementById(`btn-aluno-${aba}`);
+            if (btn) {
+                btn.className = aba === "inicio"
+                    ? "nav-btn-aluno w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group"
+                    : "nav-btn-aluno w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group";
+
+                const icone = btn.querySelector(".nav-icon");
+                if (icone) {
+                    icone.classList.remove("text-terracotta");
+                    icone.classList.add("text-slate-400", "group-hover:text-white");
+                }
+            }
+        });
+
+        const target = document.getElementById(`aba-${abaAlvo}`);
+        if (target) {
+            target.classList.remove("hidden");
+            if (abaAlvo === "chat") target.classList.add("flex");
+        }
+
+        const btnAtivo = document.getElementById(`btn-aluno-${abaAlvo}`);
+        if (btnAtivo) {
+            btnAtivo.className = abaAlvo === "inicio"
+                ? "nav-btn-aluno w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group"
+                : "nav-btn-aluno w-full flex items-center justify-between bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group";
+
+            const iconeAtivo = btnAtivo.querySelector(".nav-icon");
+            if (iconeAtivo) {
+                iconeAtivo.classList.remove("text-slate-400", "group-hover:text-white");
+                iconeAtivo.classList.add("text-terracotta");
+            }
+        }
+
+        if (abaAlvo === "chat") {
+            carregarMensagensChat();
+        }
+    }
+})();

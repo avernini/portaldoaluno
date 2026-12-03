@@ -3,18 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co wss://vdijidtfmlskqyaxjlqx.supabase.co https://www.googleapis.com; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co https://images.unsplash.com; frame-src 'self' https://drive.google.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co wss://vdijidtfmlskqyaxjlqx.supabase.co; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co; media-src 'self' blob: https://vdijidtfmlskqyaxjlqx.supabase.co; frame-src 'self' blob: data:;">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Painel do Professor - Método FALA</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1"></script>
     <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+    <script src="js/fala-core.js"></script>
 
     <script>
         tailwind.config = {
@@ -22,8 +22,8 @@
                 extend: {
                     colors: {
                         deepBlue: '#0B2230',
-                        sidebarBg: '#091B26',      
-                        sidebarActive: '#1F2E3D',  
+                        sidebarBg: '#091B26',
+                        sidebarActive: '#1F2E3D',
                         alabaster: '#F7F4EE',
                         terracotta: '#D95A36',
                         darkSlate: '#202B33',
@@ -40,77 +40,74 @@
 
     <style>
         @keyframes pulseBorda {
-            0%, 100% { border-color: #D95A36; box-shadow: 0 0 0 0 rgba(217, 90, 54, 0.4); }
-            50% { border-color: #ef4444; box-shadow: 0 0 12px 4px rgba(239, 68, 68, 0.2); }
+            0%, 100% { border-color: #D95A36; box-shadow: 0 0 0 0 rgba(217, 90, 54, 0.35); }
+            50% { border-color: #ef4444; box-shadow: 0 0 12px 3px rgba(239, 68, 68, 0.2); }
         }
-        .alerta-evasao-pulse {
-            animation: pulseBorda 2s infinite;
-            border-width: 2px;
-        }
+        .alerta-evasao-pulse { animation: pulseBorda 2s infinite; border-width: 2px; }
         @keyframes pulseAlertaVermelho {
-            0%, 100% { background-color: #D95A36; transform: scale(1); }
-            50% { background-color: #ef4444; transform: scale(1.01); box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3); }
+            0%, 100% { background-color: #D95A36; }
+            50% { background-color: #dc2626; }
         }
-        .alerta-24h-critico {
-            animation: pulseAlertaVermelho 1.5s infinite ease-in-out;
-        }
-        @keyframes slideInToast {
-            from { transform: translateY(20px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-        .toast-enter {
-            animation: slideInToast 0.25s ease-out forwards;
-        }
+        .alerta-24h-critico { animation: pulseAlertaVermelho 1.6s infinite ease-in-out; }
         .scrollbar-thin::-webkit-scrollbar { width: 5px; }
         .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-        .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(219, 90, 54, 0.2); border-radius: 99px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(217, 90, 54, 0.25); border-radius: 99px; }
     </style>
 </head>
 <body id="app-body" class="hidden bg-alabaster font-sans text-darkSlate h-screen flex flex-col overflow-hidden">
 
     <!-- HEADER SUPERIOR -->
-    <header class="bg-deepBlue border-b border-softSand/10 px-6 lg:px-10 py-4 flex justify-between items-center z-50 shadow-md shrink-0">
-        <div class="flex flex-col">
-            <div class="font-montserrat text-xl font-black tracking-[0.2em] leading-none flex items-center gap-2 uppercase select-none">
-                <span class="text-white">MÉTODO</span>
-                <span class="text-terracotta">FALA</span>
+    <header class="bg-deepBlue border-b border-softSand/10 px-5 lg:px-10 py-3.5 flex justify-between items-center z-50 shadow-md shrink-0">
+        <div class="flex items-center gap-3">
+            <button type="button" id="btn-mobile-menu" class="lg:hidden text-softSand hover:text-white p-1.5 rounded-lg">
+                <i class="ph ph-list text-2xl"></i>
+            </button>
+            <div class="flex flex-col">
+                <div class="font-montserrat text-xl font-black tracking-[0.2em] leading-none flex items-center gap-2 uppercase select-none">
+                    <span class="text-white">MÉTODO</span>
+                    <span class="text-terracotta">FALA</span>
+                </div>
+                <span class="text-[9px] font-medium tracking-widest uppercase text-softSand/50 mt-1">Painel de Controle Docente</span>
             </div>
-            <span class="text-[9px] font-medium tracking-widest uppercase text-softSand/50 mt-1">Painel de Controle Docente</span>
         </div>
-        
-        <div class="flex items-center gap-6">
+
+        <div class="flex items-center gap-5">
+            <!-- Botão Rápido Autorizar Aluno -->
+            <button type="button" id="btn-header-novo-convite" class="hidden sm:inline-flex items-center gap-2 bg-terracotta hover:bg-[#c44e2d] text-white text-[10px] font-montserrat font-black px-3.5 py-2 rounded-xl uppercase tracking-wider transition-all shadow-sm">
+                <i class="ph ph-user-plus-bold text-sm"></i> Autorizar Aluno
+            </button>
+
             <!-- Sininho de Notificações -->
             <div class="relative group cursor-pointer p-1.5">
-               <button type="button" class="relative text-softSand group-hover:text-white transition-colors flex items-center" title="Notificações">
-                    <i class="material-symbols-outlined text-xl">notifications</i>
-                    <div id="badge-notificacao" style="background-color: red; border-radius: 10px; min-width: 14px; height: 14px; padding: 0 3px; position: absolute; top: 0px; right: -2px; font-size: 9px; font-weight: bold; color: white; line-height: 14px; text-align: center; display: none;">0</div>
+                <button type="button" id="btn-sininho-ir-lab" class="relative text-softSand group-hover:text-white transition-colors flex items-center" title="Entregas pendentes">
+                    <i class="ph ph-bell text-xl"></i>
+                    <div id="badge-notificacao" class="hidden absolute -top-1 -right-1.5 bg-rose-600 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 leading-4 text-center">0</div>
                 </button>
                 <div class="absolute right-0 top-full pt-2 w-72 hidden group-hover:block text-xs text-darkSlate z-[9999]">
                     <div class="bg-white border border-softSand rounded-2xl shadow-xl overflow-hidden">
                         <div class="p-3 border-b border-softSand bg-alabaster/50 flex justify-between items-center">
-                            <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Alertas Urgentes</span>
-                            <span class="text-[9px] bg-terracotta text-alabaster px-1.5 py-0.5 rounded font-bold uppercase">Fila Ativa</span>
+                            <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Fila de Fala</span>
+                            <span class="text-[9px] bg-terracotta text-alabaster px-1.5 py-0.5 rounded font-bold uppercase">Laboratório</span>
                         </div>
-                        <div class="divide-y divide-softSand/50 max-h-60 overflow-y-auto">
-                            <div class="p-3 hover:bg-alabaster transition-colors space-y-1 text-left">
-                                <p id="texto-notificacao-dropdown" class="font-medium text-darkSlate">Nenhuma entrega pendente no momento.</p>
-                            </div>
+                        <div class="p-3 text-left">
+                            <p id="texto-notificacao-dropdown" class="font-medium text-darkSlate">Nenhuma gravação aguardando feedback.</p>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Perfil do Professor -->
-            <div class="flex items-center gap-3 border-l border-white/10 pl-6">
+            <div class="flex items-center gap-3 border-l border-white/10 pl-5">
                 <div class="text-right hidden sm:block">
-                    <p id="prof-header-nome" class="text-xs font-bold text-alabaster leading-none uppercase tracking-wide">Carregando...</p>
-                    <span class="text-[9px] font-medium text-softSand/50 uppercase tracking-widest">Docente Autorizado</span>
+                    <p id="prof-header-nome" class="text-xs font-bold text-alabaster leading-none uppercase tracking-wide">Docente</p>
+                    <span class="text-[9px] font-medium text-softSand/50 uppercase tracking-widest">Acesso Docente</span>
                 </div>
                 <div class="relative group cursor-pointer p-1">
-                    <img id="prof-header-avatar" src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&h=100&q=80" alt="Foto do Professor" class="w-9 h-9 rounded-full object-cover border-2 border-terracotta bg-darkSlate shadow-xs">
+                    <div id="prof-avatar-fallback" class="w-9 h-9 rounded-full bg-terracotta text-white font-montserrat font-black text-xs flex items-center justify-center border-2 border-softSand/30">P</div>
+                    <img id="prof-header-avatar" alt="Foto do Professor" class="hidden w-9 h-9 rounded-full object-cover border-2 border-terracotta bg-darkSlate">
                     <div class="absolute right-0 top-full pt-2 w-44 hidden group-hover:block z-[9999]">
-                        <div class="bg-white border border-softSand rounded-xl shadow-lg text-xs font-semibold py-1.5 text-darkSlate divide-y divide-softSand/40">
-                            <button type="button" onclick="encerrarSessaoProfessor()" class="w-full text-left block px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 transition-colors">
+                        <div class="bg-white border border-softSand rounded-xl shadow-lg text-xs font-semibold py-1.5 text-darkSlate">
+                            <button type="button" id="btn-logout-professor" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 transition-colors">
                                 <i class="ph ph-sign-out-bold text-base"></i> Sair do Painel
                             </button>
                         </div>
@@ -120,73 +117,61 @@
         </div>
     </header>
 
-    <div class="flex flex-1 overflow-hidden">
-        
+    <div class="flex flex-1 overflow-hidden relative">
+
         <!-- SIDEBAR DE NAVEGAÇÃO -->
-        <aside class="w-64 bg-sidebarBg text-alabaster flex flex-col justify-between p-4 shrink-0 overflow-y-auto">
+        <aside id="sidebar-professor" class="hidden lg:flex w-64 bg-sidebarBg text-alabaster flex-col justify-between p-4 shrink-0 overflow-y-auto z-40 absolute lg:static inset-y-0 left-0 shadow-2xl lg:shadow-none">
             <nav class="space-y-1.5" id="professor-nav">
-                <button type="button" onclick="alternarAbaProfessor('visao-geral')" id="btn-prof-visao-geral" class="w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group">
+                <button type="button" data-aba="visao-geral" id="btn-prof-visao-geral" class="nav-btn-prof w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group">
                     <i class="ph ph-squares-four text-xl text-terracotta nav-icon"></i>
-                    <span class="label-text">Visão Geral</span>
+                    <span>Visão Geral</span>
                 </button>
-                <button type="button" onclick="alternarAbaProfessor('agenda')" id="btn-prof-agenda" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-calendar-check text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
-                    <span class="label-text">Agenda &amp; Diário</span>
+                <button type="button" data-aba="agenda" id="btn-prof-agenda" class="nav-btn-prof w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                    <i class="ph ph-calendar-check text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                    <span>Agenda &amp; Diário</span>
                 </button>
-                <button type="button" onclick="alternarAbaProfessor('gestao-alunos')" id="btn-prof-gestao-alunos" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-users text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
-                    <span class="label-text">Gestão de Alunos</span>
+                <button type="button" data-aba="gestao-alunos" id="btn-prof-gestao-alunos" class="nav-btn-prof w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                    <i class="ph ph-users text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                    <span>Alunos &amp; Convites</span>
                 </button>
-                <button type="button" onclick="alternarAbaProfessor('financeiro')" id="btn-prof-financeiro" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-currency-circle-dollar text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
-                    <span class="label-text">Financeiro</span>
+                <button type="button" data-aba="postar-materiais" id="btn-prof-postar-materiais" class="nav-btn-prof w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                    <i class="ph ph-code-block text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                    <span>Aulas HTML</span>
                 </button>
-                <button type="button" onclick="alternarAbaProfessor('laboratorio')" id="btn-prof-laboratorio" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-flask text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
-                    <span class="label-text">Laboratório (Tarefas)</span>
+                <button type="button" data-aba="laboratorio" id="btn-prof-laboratorio" class="nav-btn-prof w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                    <i class="ph ph-microphone-stage text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                    <span>Laboratório de Fala</span>
                 </button>
-                <button type="button" onclick="alternarAbaProfessor('postar-materiais')" id="btn-prof-postar-materiais" class="w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
-                    <i class="ph ph-cloud-arrow-up text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
-                    <span class="label-text">Postar Materiais</span>
+                <button type="button" data-aba="financeiro" id="btn-prof-financeiro" class="nav-btn-prof w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                    <i class="ph ph-currency-circle-dollar text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                    <span>Financeiro</span>
                 </button>
-                <button type="button" onclick="alternarAbaProfessor('caixa-entrada')" id="btn-prof-caixa-entrada" class="w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                <button type="button" data-aba="caixa-entrada" id="btn-prof-caixa-entrada" class="nav-btn-prof w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
                     <div class="flex items-center gap-3.5">
-                        <i class="ph ph-envelope text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i> 
-                        <span class="label-text">Caixa de Entrada</span>
+                        <i class="ph ph-chat-circle-text text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                        <span>Caixa de Entrada</span>
                     </div>
                     <span id="badge-chat-nao-lido" class="hidden w-2.5 h-2.5 rounded-full bg-terracotta"></span>
                 </button>
             </nav>
             <div class="pt-4 px-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest border-t border-slate-800/60">
-                Método FALA V2.0
+                Método FALA • Ambiente Blindado
             </div>
         </aside>
 
         <!-- ÁREA PRINCIPAL -->
-        <main class="flex-1 overflow-y-auto p-6 lg:p-10 bg-alabaster flex flex-col">
-            
+        <main class="flex-1 overflow-y-auto p-5 lg:p-10 bg-alabaster flex flex-col">
+
             <!-- 1. ABA VISÃO GERAL -->
             <div id="aba-visao-geral" class="space-y-8">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                         <h1 class="font-montserrat text-2xl lg:text-3xl font-black text-deepBlue uppercase tracking-wide">Visão Geral de Desempenho</h1>
-                        <p class="text-sm font-medium text-darkSlate/70 mt-1">Torre de controle operacional da sua carteira de alunos adultos.</p>
+                        <p class="text-sm font-medium text-darkSlate/70 mt-1">Torre de controle operacional da sua carteira individual de alunos adultos.</p>
                     </div>
-                    <div class="text-xs font-bold text-deepBlue bg-white px-4 py-2.5 rounded-xl border border-softSand shadow-xs uppercase tracking-wider" id="data-hoje-header">
+                    <div class="text-xs font-bold text-deepBlue bg-white px-4 py-2.5 rounded-xl border border-softSand shadow-xs uppercase tracking-wider self-start" id="data-hoje-header">
                         Carregando data...
                     </div>
-                </div>
-
-                <!-- Status Google Drive -->
-                <div class="bg-white border border-softSand p-4 rounded-2xl flex items-center justify-between shadow-xs">
-                    <div class="flex items-center gap-3">
-                        <div class="p-2.5 bg-amber-500/10 rounded-xl text-amber-600"><i class="ph ph-google-logo text-xl"></i></div>
-                        <div>
-                            <p class="text-xs font-bold text-deepBlue uppercase tracking-wide">Integração Google Drive API</p>
-                            <p id="txt-status-oauth" class="text-[11px] font-medium text-darkSlate/50">Verificando status de autenticação...</p>
-                        </div>
-                    </div>
-                    <button type="button" onclick="autenticarProfessorGoogleOAuth()" id="btn-conectar-oauth" class="bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-4 py-2.5 rounded-xl uppercase tracking-widest transition-all">Conectar Conta Google</button>
                 </div>
 
                 <!-- KPIs Principais -->
@@ -207,10 +192,10 @@
                     </div>
                     <div class="bg-white p-6 rounded-2xl border border-softSand flex items-center justify-between shadow-xs">
                         <div class="space-y-1">
-                            <p class="text-xs font-bold text-darkSlate/50 uppercase tracking-wider">Aguardando Correção</p>
+                            <p class="text-xs font-bold text-darkSlate/50 uppercase tracking-wider">Áudios p/ Ouvir</p>
                             <h3 id="card-pendentes-total" class="text-3xl font-black text-terracotta font-montserrat">00</h3>
                         </div>
-                        <div class="p-3 bg-terracotta/10 text-terracotta rounded-xl"><i class="ph ph-flask text-2xl"></i></div>
+                        <div class="p-3 bg-terracotta/10 text-terracotta rounded-xl"><i class="ph ph-microphone-stage text-2xl"></i></div>
                     </div>
                     <div class="bg-white p-6 rounded-2xl border border-softSand flex items-center justify-between shadow-xs">
                         <div class="space-y-1">
@@ -221,14 +206,14 @@
                     </div>
                 </section>
 
-                <!-- Bloco Operacional: Aulas de Hoje + Alertas -->
+                <!-- Bloco Operacional: Aulas de Hoje + Radar -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <section class="lg:col-span-2 bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-4">
                         <div class="flex items-center justify-between border-b border-softSand pb-3">
                             <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
                                 <i class="ph ph-calendar-star text-lg text-terracotta"></i> Aulas Programadas para Hoje
                             </h2>
-                            <button type="button" onclick="alternarAbaProfessor('agenda')" class="text-[11px] font-bold text-terracotta hover:underline uppercase tracking-wider">Ver Semana Completa →</button>
+                            <button type="button" id="btn-atalho-agenda" class="text-[11px] font-bold text-terracotta hover:underline uppercase tracking-wider">Ver Semana Completa →</button>
                         </div>
                         <div id="lista-aulas-hoje" class="space-y-3">
                             <p class="text-xs text-darkSlate/50 py-6 text-center">Carregando grade do dia...</p>
@@ -248,44 +233,211 @@
                 </div>
             </div>
 
-            <!-- 2. ABA AGENDA & DIÁRIO DE CLASSE -->
+            <!-- 2. ABA AGENDA & DIÁRIO -->
             <div id="aba-agenda" class="hidden space-y-6">
                 <div class="border-b border-softSand pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                         <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Agenda Semanal &amp; Diário</h1>
-                        <p class="text-sm font-medium text-darkSlate/70">Grade de Segunda a Sexta (finais de semana bloqueados para descanso).</p>
+                        <p class="text-sm font-medium text-darkSlate/70">Suporta múltiplos dias por aluno (ex: "Seg e Qua 19:00").</p>
                     </div>
                     <span class="bg-deepBlue text-white text-[10px] font-black px-3.5 py-2 rounded-xl uppercase tracking-widest self-start">Seg a Sex • Método FALA</span>
                 </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-5 gap-4" id="grid-agenda-semanal">
-                    <!-- Colunas Segunda a Sexta renderizadas via JS -->
-                </div>
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4" id="grid-agenda-semanal"></div>
             </div>
 
-            <!-- 3. ABA GESTÃO DE ALUNOS -->
+            <!-- 3. ABA GESTÃO DE ALUNOS & CONVITES -->
             <div id="aba-gestao-alunos" class="hidden space-y-6">
                 <div class="border-b border-softSand pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Gestão e Prontuário de Alunos</h1>
-                        <p class="text-sm font-medium text-darkSlate/70">Configure nível CEFR, horários fixos, frequência e notas pedagógicas.</p>
+                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Gestão de Alunos &amp; Acessos</h1>
+                        <p class="text-sm font-medium text-darkSlate/70">Autorize novos e-mails Google e gerencie o prontuário individual de cada aluno.</p>
                     </div>
-                    <div class="relative w-full sm:w-64">
-                        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-darkSlate/40"></i>
-                        <input type="text" id="filtro-busca-aluno" oninput="filtrarCardsAlunos()" placeholder="Buscar aluno..." class="w-full bg-white border border-softSand rounded-xl pl-9 pr-4 py-2.5 text-xs focus:outline-none focus:border-terracotta">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                        <div class="relative sm:w-60">
+                            <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-darkSlate/40"></i>
+                            <input type="text" id="filtro-busca-aluno" placeholder="Buscar aluno ou e-mail..." class="w-full bg-white border border-softSand rounded-xl pl-9 pr-4 py-2.5 text-xs focus:outline-none focus:border-terracotta">
+                        </div>
+                        <button type="button" id="btn-abrir-modal-convite" class="bg-terracotta hover:bg-[#c44e2d] text-white text-xs font-montserrat font-black px-4 py-2.5 rounded-xl uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm">
+                            <i class="ph ph-user-plus-bold text-base"></i> Autorizar Novo Aluno
+                        </button>
                     </div>
                 </div>
+
+                <!-- Convites pendentes de 1º acesso -->
+                <section id="secao-convites-pendentes" class="hidden bg-white border border-softSand rounded-3xl p-5 space-y-3 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-envelope-open text-base text-terracotta"></i> Convites Autorizados (Aguardando 1º Login do Aluno)
+                        </h2>
+                        <span id="contador-convites-pendentes" class="text-[10px] font-black bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">0</span>
+                    </div>
+                    <div id="lista-convites-pendentes" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                </section>
+
                 <div id="grid-alunos-supabase" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
             </div>
 
-            <!-- 4. ABA FINANCEIRO -->
-            <div id="aba-financeiro" class="hidden space-y-6">
-                <div class="border-b border-softSand pb-4">
-                    <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Controle Financeiro</h1>
-                    <p class="text-sm font-medium text-darkSlate/70">Acompanhamento de mensalidades, pacotes contratados e status de pagamento.</p>
+            <!-- 4. ABA AULAS HTML (HISTÓRICO DO ALUNO) -->
+            <div id="aba-postar-materiais" class="hidden space-y-8 max-w-6xl">
+                <div>
+                    <h1 class="font-montserrat text-2xl lg:text-3xl font-black text-deepBlue uppercase tracking-wide">Publicar Aula Interativa (.HTML)</h1>
+                    <p class="text-sm font-medium text-darkSlate/70 mt-1">Envie o arquivo HTML autocontido da aula para o histórico privado do aluno com preview seguro.</p>
                 </div>
 
-                <!-- Cards Resumo Financeiro -->
+                <form id="form-publicar-material" class="bg-white p-6 md:p-8 rounded-3xl border border-softSand shadow-xs space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="md:col-span-2 space-y-1.5">
+                            <label for="select-aluno-material" class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Escolher Aluno</label>
+                            <select id="select-aluno-material" required class="w-full text-sm bg-alabaster/60 border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue cursor-pointer">
+                                <option value="" disabled selected>Selecione o aluno...</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="numero-aula-material" class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Nº da Aula</label>
+                            <input type="number" id="numero-aula-material" min="1" max="999" placeholder="Ex: 1" required class="w-full text-sm bg-alabaster/60 border border-softSand rounded-xl px-4 py-3 text-darkSlate font-bold focus:outline-none focus:border-deepBlue">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="data-aula-material" class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Data da Aula</label>
+                            <input type="date" id="data-aula-material" required class="w-full text-sm bg-alabaster/60 border border-softSand rounded-xl px-4 py-3 text-darkSlate font-medium focus:outline-none focus:border-deepBlue">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label for="tema-aula-material" class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Título / Tema da Aula</label>
+                            <input type="text" id="tema-aula-material" required maxlength="200" placeholder="Ex: Executive Small Talk &amp; Icebreakers" class="w-full text-sm bg-alabaster/60 border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="resumo-aula-material" class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Resumo / Destaques para o Aluno (Opcional)</label>
+                            <input type="text" id="resumo-aula-material" maxlength="500" placeholder="Ex: Estruturas chave praticadas na aula de hoje..." class="w-full text-sm bg-alabaster/60 border border-softSand rounded-xl px-4 py-3 text-darkSlate focus:outline-none focus:border-deepBlue">
+                        </div>
+                    </div>
+
+                    <!-- Escolha: Upload .html ou Colar código HTML -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between border-b border-softSand pb-2">
+                            <span class="text-xs font-bold text-deepBlue uppercase tracking-wider">Conteúdo da Aula HTML</span>
+                            <div class="flex gap-3 text-xs font-bold uppercase tracking-wide">
+                                <button type="button" id="tab-modo-arquivo" class="text-terracotta border-b-2 border-terracotta pb-0.5 px-1">Enviar Arquivo .HTML</button>
+                                <button type="button" id="tab-modo-codigo" class="text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1">Colar Código HTML</button>
+                            </div>
+                        </div>
+
+                        <div id="box-upload-html" class="border-2 border-dashed border-softSand hover:border-terracotta bg-alabaster/60 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all space-y-2">
+                            <input type="file" id="file-input-html" accept=".html,.htm,text/html" class="hidden">
+                            <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-xs">
+                                <i class="ph ph-file-html text-2xl text-terracotta"></i>
+                            </div>
+                            <p id="txt-dropzone-html" class="text-xs font-bold text-deepBlue">Arraste o arquivo .html da aula ou clique para selecionar</p>
+                            <p class="text-[10px] font-semibold text-darkSlate/45 uppercase tracking-widest">Armazenamento Privado Criptografado • Máx. 10 MB</p>
+                        </div>
+
+                        <div id="box-colar-html" class="hidden space-y-2">
+                            <textarea id="textarea-codigo-html" rows="8" placeholder="<!DOCTYPE html>&#10;<html>... Cole aqui o código HTML completo da aula ..." class="w-full font-mono text-xs bg-darkSlate text-alabaster rounded-2xl p-4 focus:outline-none border border-softSand"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                        <button type="button" id="btn-preview-html" class="sm:w-1/3 bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand font-montserrat font-black text-xs py-4 rounded-xl uppercase tracking-wider transition-all flex items-center justify-center gap-2">
+                            <i class="ph ph-eye-bold text-base text-terracotta"></i> Testar Preview
+                        </button>
+                        <button type="submit" id="btn-publicar-material" class="sm:flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-4 rounded-xl uppercase tracking-wider transition-all shadow-sm flex items-center justify-center gap-2">
+                            <i class="ph ph-paper-plane-tilt-bold text-base"></i> Publicar no Histórico do Aluno
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Histórico de Aulas Publicadas -->
+                <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
+                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-books text-base text-terracotta"></i> Histórico de Aulas HTML Publicadas
+                        </h2>
+                        <select id="filtro-materiais-aluno" class="text-xs bg-white border border-softSand rounded-xl px-3 py-2 font-semibold text-deepBlue">
+                            <option value="todos">Todos os alunos</option>
+                        </select>
+                    </div>
+                    <div id="lista-materiais-publicados" class="divide-y divide-softSand/60 text-xs">
+                        <p class="p-8 text-center text-darkSlate/40">Nenhuma aula publicada ainda.</p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 5. ABA LABORATÓRIO DE FALA (TAREFAS EM ÁUDIO) -->
+            <div id="aba-laboratorio" class="hidden space-y-8">
+                <div id="container-alerta-24h" class="hidden p-4 rounded-2xl text-white font-montserrat font-black text-xs uppercase tracking-wide flex items-center gap-3 shadow-md"></div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-softSand pb-4">
+                    <div>
+                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Laboratório de Fala &amp; Correções</h1>
+                        <p class="text-sm font-medium text-darkSlate/70">Envie desafios de prática oral e ouça as gravações enviadas pelos alunos.</p>
+                    </div>
+                    <button type="button" id="btn-toggle-nova-tarefa" class="bg-deepBlue hover:bg-darkSlate text-white text-xs font-montserrat font-black px-4 py-2.5 rounded-xl uppercase tracking-wider flex items-center gap-2 self-start">
+                        <i class="ph ph-plus-circle-bold text-terracotta text-base"></i> Nova Atividade de Fala
+                    </button>
+                </div>
+
+                <!-- Formulário de criação de nova tarefa -->
+                <form id="form-nova-tarefa" class="hidden bg-white border border-softSand rounded-3xl p-6 space-y-4 shadow-xs">
+                    <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-terracotta">Criar Desafio de Fala para o Aluno</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Aluno</label>
+                            <select id="tarefa-aluno-id" required class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-deepBlue font-semibold">
+                                <option value="" disabled selected>Selecione o aluno...</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Título da Prática</label>
+                            <input type="text" id="tarefa-titulo" required maxlength="200" placeholder="Ex: Pitch de 90s do Projeto Atual" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-darkSlate font-semibold">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Prazo Sugerido (Opcional)</label>
+                            <input type="date" id="tarefa-prazo" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-darkSlate">
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Instruções / Roteiro de Fala</label>
+                        <textarea id="tarefa-descricao" required rows="3" maxlength="3000" placeholder="Descreva o cenário em que o aluno deve gravar o áudio falando em inglês..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 text-darkSlate resize-none"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" id="btn-cancelar-nova-tarefa" class="px-4 py-2.5 rounded-xl text-xs font-bold text-darkSlate bg-alabaster border border-softSand">Cancelar</button>
+                        <button type="submit" id="btn-salvar-nova-tarefa" class="px-5 py-2.5 rounded-xl text-xs font-montserrat font-black uppercase tracking-wider bg-terracotta text-white">Enviar Tarefa ao Aluno</button>
+                    </div>
+                </form>
+
+                <!-- Fila de Correção de Áudios -->
+                <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
+                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
+                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-waveform text-base text-terracotta"></i> Entregas Aguardando Correção
+                        </h2>
+                        <span id="badge-contador-tarefas" class="bg-terracotta text-white text-[10px] font-black px-2.5 py-0.5 rounded-full">0 PENDENTES</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-alabaster/50 text-[10px] font-black text-deepBlue uppercase tracking-wider border-b border-softSand">
+                                    <th class="p-4">Aluno</th>
+                                    <th class="p-4">Atividade</th>
+                                    <th class="p-4">Enviado em</th>
+                                    <th class="p-4">Gravação de Voz / Nota</th>
+                                    <th class="p-4 text-center">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-fila-correcao" class="text-xs divide-y divide-softSand/60 font-medium"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 6. ABA FINANCEIRO (100% ISOLADO EM gestao_alunos) -->
+            <div id="aba-financeiro" class="hidden space-y-6">
+                <div class="border-b border-softSand pb-4">
+                    <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Controle Financeiro Docente</h1>
+                    <p class="text-sm font-medium text-darkSlate/70">Dados armazenados em tabela isolada com acesso restrito ao professor (invisível ao aluno).</p>
+                </div>
+
                 <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-2xl border border-softSand flex items-center justify-between shadow-xs">
                         <div class="space-y-1">
@@ -310,22 +462,15 @@
                     </div>
                 </section>
 
-                <!-- Tabela Financeira por Aluno -->
                 <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
-                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
-                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
-                            <i class="ph ph-receipt text-base text-terracotta"></i> Carteira de Recebimentos por Aluno
-                        </h2>
-                        <span class="text-[10px] font-bold text-darkSlate/50 uppercase">Atualização Instantânea</span>
-                    </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-alabaster/50 text-[10px] font-black text-deepBlue uppercase tracking-wider border-b border-softSand">
                                     <th class="p-4">Aluno</th>
-                                    <th class="p-4">Valor Mensal / Pacote (R$)</th>
-                                    <th class="p-4">Dia Vencimento</th>
-                                    <th class="p-4">Contrato (Aulas)</th>
+                                    <th class="p-4">Mensalidade (R$)</th>
+                                    <th class="p-4">Vencimento</th>
+                                    <th class="p-4">Pacote (Aulas)</th>
                                     <th class="p-4">Status</th>
                                     <th class="p-4 text-center">Ações</th>
                                 </tr>
@@ -336,138 +481,29 @@
                 </section>
             </div>
 
-            <!-- 5. ABA LABORATÓRIO (TAREFAS) -->
-            <div id="aba-laboratorio" class="hidden space-y-6">
-                <div id="container-alerta-24h" class="hidden p-4 rounded-2xl text-white font-montserrat font-black text-xs uppercase tracking-wide flex items-center gap-3 shadow-md border border-white/10 transition-all duration-300"></div>
-                <div class="border-b border-softSand pb-4">
-                    <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Laboratório de Ativação e Correções</h1>
-                    <p class="text-sm font-medium text-darkSlate/70 mt-0.5">Fila prioritária andragógica de correção de artefatos enviados.</p>
-                </div>
-                <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
-                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
-                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
-                            <i class="ph ph-clock-countdown-bold text-base text-terracotta"></i> Fila de Correção Urgente (Aguardando Feedback)
-                        </h2>
-                        <span id="badge-contador-tarefas" class="bg-terracotta text-white text-[10px] font-black px-2.5 py-0.5 rounded-full">0 PENDENTES</span>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-alabaster/50 text-[10px] font-black text-deepBlue uppercase tracking-wider border-b border-softSand">
-                                    <th class="p-4">Aluno</th>
-                                    <th class="p-4">Tarefa / Atividade</th>
-                                    <th class="p-4">Data de Entrega</th>
-                                    <th class="p-4">Conteúdo Entregue</th>
-                                    <th class="p-4 text-center">Ação</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabela-fila-correcao" class="text-xs divide-y divide-softSand/60 font-medium"></tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-
-            <!-- 6. ABA POSTAR MATERIAIS -->
-            <div id="aba-postar-materiais" class="hidden space-y-6 max-w-7xl">
-                <div class="text-left">
-                    <h1 class="font-montserrat text-2xl lg:text-3xl font-black text-deepBlue uppercase tracking-wide flex items-center gap-2">
-                        POSTAR MATERIAIS
-                    </h1>
-                    <p class="text-sm font-medium text-darkSlate/70 mt-1">Publique arquivos físicos direto no seu Google Drive com geração automática de link de visualização.</p>
-                </div>
-                <form onsubmit="publicarMaterialNoFeed(event)" class="bg-white p-6 md:p-8 rounded-3xl border border-softSand shadow-xs space-y-6">
-                    <div class="space-y-1.5">
-                        <label class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Escolher Aluno Alvo</label>
-                        <select id="select-aluno-material" required class="w-full text-sm bg-alabaster/40 border border-softSand rounded-xl px-4 py-3.5 text-darkSlate focus:outline-none cursor-pointer">
-                            <option value="" disabled selected>Selecione o aluno ativo...</option>
-                        </select>
-                    </div>
-                    <div class="space-y-1.5">
-                        <label class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Tema da Aula</label>
-                        <input type="text" id="tema-aula-material" required maxlength="200" placeholder="Ex: Vocabulário Corporativo" class="w-full text-sm bg-alabaster/40 border border-softSand rounded-xl px-4 py-3.5 text-darkSlate focus:outline-none">
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-[11px] font-bold text-darkSlate/80 uppercase tracking-wide block">Formato do Material</label>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="relative">
-                                <input type="radio" name="formato-material" id="fmt-podcast" value="Podcast" required class="peer sr-only">
-                                <label for="fmt-podcast" class="border border-softSand bg-alabaster/20 p-5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:border-terracotta peer-checked:border-terracotta peer-checked:ring-1 peer-checked:ring-terracotta peer-checked:bg-terracotta/5 group">
-                                    <i class="ph ph-headphones text-xl text-purple-600 mb-1"></i>
-                                    <span class="text-xs font-semibold text-darkSlate">Podcast</span>
-                                </label>
-                            </div>
-                            <div class="relative">
-                                <input type="radio" name="formato-material" id="fmt-video" value="Vídeo" class="peer sr-only">
-                                <label for="fmt-video" class="border border-softSand bg-alabaster/20 p-5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:border-terracotta peer-checked:border-terracotta peer-checked:ring-1 peer-checked:ring-terracotta peer-checked:bg-terracotta/5 group">
-                                    <i class="ph ph-video-camera text-xl text-terracotta mb-1"></i>
-                                    <span class="text-xs font-semibold text-darkSlate">Vídeo</span>
-                                </label>
-                            </div>
-                            <div class="relative">
-                                <input type="radio" name="formato-material" id="fmt-doc" value="Documento" class="peer sr-only">
-                                <label for="fmt-doc" class="border border-softSand bg-alabaster/20 p-5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all hover:border-terracotta peer-checked:border-terracotta peer-checked:ring-1 peer-checked:ring-terracotta peer-checked:bg-terracotta/5 group">
-                                    <i class="ph ph-file-text text-xl text-blue-600 mb-1"></i>
-                                    <span class="text-xs font-semibold text-darkSlate">Documento</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between border-b border-softSand pb-1.5">
-                            <label class="text-xs font-bold text-deepBlue uppercase tracking-wider block">Anexar Mídia Digital</label>
-                            <div class="flex gap-2 text-xs font-bold uppercase tracking-wide">
-                                <button type="button" id="tab-upload-arquivo" onclick="mudarTipoAnexo('arquivo')" class="text-terracotta border-b-2 border-terracotta pb-0.5 px-1 transition-all">Arquivo</button>
-                                <button type="button" id="tab-colar-link" onclick="mudarTipoAnexo('link')" class="text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1 transition-all">Link</button>
-                            </div>
-                        </div>
-                        <div id="wrapper-dropzone" onclick="verificarEAcionarUpload()" ondragover="event.preventDefault();" ondrop="handleDropFileProfessor(event)" class="border-2 border-dashed border-softSand hover:border-deepBlue bg-alabaster rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all space-y-2 group">
-                            <input type="file" id="file-input-material" accept=".pdf,.mp3,.mp4,application/pdf,audio/mpeg,video/mp4" class="hidden" onchange="gerenciarSelecaoArquivoProfessor(this)">
-                            <div class="w-12 h-12 bg-white text-deepBlue/50 rounded-full flex items-center justify-center shadow-xs">
-                                <i class="ph ph-cloud-arrow-up-bold text-2xl text-terracotta" id="dropzone-icon"></i>
-                            </div>
-                            <p id="txt-dropzone-professor" class="text-xs font-bold text-deepBlue">Arraste o arquivo ou clique para carregar</p>
-                            <p class="text-[10px] font-semibold text-darkSlate/40 uppercase tracking-widest">Suporta PDF, MP3 ou MP4 (máx. 50MB)</p>
-                        </div>
-                        <div id="wrapper-link-input" class="hidden">
-                            <div class="relative flex items-center">
-                                <div class="absolute left-4 text-darkSlate/40 text-xl"><i class="ph ph-link-bold"></i></div>
-                                <input type="url" id="url-material-externo" oninput="validarLinkDigitado(this)" placeholder="Cole a URL HTTPS aqui (https://...)" class="w-full text-sm bg-alabaster border rounded-xl pl-12 pr-4 py-4 text-darkSlate focus:outline-none focus:border-deepBlue font-medium">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="pt-2">
-                        <button type="submit" id="btn-publicar-material" class="w-full bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-4 rounded-xl uppercase tracking-wider transition-all shadow-sm">
-                            Publicar no Feed do Aluno
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- 7. ABA CAIXA DE ENTRADA -->
-            <div id="aba-caixa-entrada" class="hidden flex flex-col h-full space-y-4">
+            <!-- 7. ABA CAIXA DE ENTRADA (CHAT REALTIME) -->
+            <div id="aba-caixa-entrada" class="hidden flex-col flex-1 space-y-4">
                 <div class="flex justify-between items-center bg-white p-4 rounded-2xl border border-softSand shadow-xs shrink-0">
-                    <div class="flex flex-col">
+                    <div>
                         <h1 class="font-montserrat text-lg font-black text-deepBlue uppercase tracking-wide">Caixa de Entrada</h1>
-                        <p class="text-xs font-medium text-darkSlate/60">Janela de chat individual para suporte síncrono com alunos.</p>
+                        <p class="text-xs font-medium text-darkSlate/60">Comunicação individual em tempo real com seus alunos.</p>
                     </div>
                 </div>
-                <div class="flex-1 flex bg-white border border-softSand rounded-3xl overflow-hidden min-h-[450px]">
-                    <div class="w-64 border-r border-softSand flex flex-col bg-alabaster/10 shrink-0">
+                <div class="flex-1 flex flex-col md:flex-row bg-white border border-softSand rounded-3xl overflow-hidden min-h-[460px]">
+                    <div class="w-full md:w-64 border-b md:border-b-0 md:border-r border-softSand flex flex-col bg-alabaster/20 shrink-0 max-h-44 md:max-h-none">
                         <div id="lista-conversas-alunos-emails" class="flex-1 overflow-y-auto divide-y divide-softSand/40 font-medium text-xs text-darkSlate"></div>
                     </div>
                     <div class="flex-1 flex flex-col bg-white justify-between">
-                        <div class="p-4 border-b border-softSand flex items-center justify-between bg-alabaster/10 shrink-0">
-                            <div class="flex items-center gap-3">
-                                <div id="chat-header-sigla" class="w-9 h-9 rounded-full bg-deepBlue text-white flex items-center justify-center font-montserrat font-black text-xs border border-softSand">F</div>
-                                <span id="chat-header-nome" class="font-montserrat text-xs font-black text-deepBlue uppercase tracking-wider">Selecione um Chat</span>
-                            </div>
+                        <div class="p-4 border-b border-softSand flex items-center gap-3 bg-alabaster/10 shrink-0">
+                            <div id="chat-header-sigla" class="w-9 h-9 rounded-full bg-deepBlue text-white flex items-center justify-center font-montserrat font-black text-xs">F</div>
+                            <span id="chat-header-nome" class="font-montserrat text-xs font-black text-deepBlue uppercase tracking-wider">Selecione um Aluno</span>
                         </div>
-                        <div id="corpo-historico-mensagens" class="flex-1 overflow-y-auto p-6 bg-alabaster/10 space-y-4 max-h-[350px] scrollbar-thin">
-                            <p class="text-xs text-darkSlate/40 text-center py-10">Clique em um aluno na lista lateral para abrir a central de mensagens.</p>
+                        <div id="corpo-historico-mensagens" class="flex-1 overflow-y-auto p-5 bg-alabaster/10 space-y-3 max-h-[380px] scrollbar-thin">
+                            <p class="text-xs text-darkSlate/40 text-center py-10">Selecione um aluno na lateral para abrir o histórico de mensagens.</p>
                         </div>
-                        <form id="form-envio-chat-docente" onsubmit="enviarMensagemDocenteRealtime(event)" class="p-4 border-t border-softSand flex gap-2 bg-alabaster/10 shrink-0">
-                            <input type="text" id="input-texto-mensagem-docente" required maxlength="2000" placeholder="Digite sua orientação estratégica..." class="flex-1 bg-white border border-softSand rounded-xl px-4 py-3 text-xs text-darkSlate focus:outline-none focus:border-terracotta transition-colors">
-                            <button type="submit" id="btn-enviar-msg" class="bg-terracotta hover:bg-[#c44e2d] text-white p-3 rounded-xl transition-all shadow-md flex items-center justify-center">
+                        <form id="form-envio-chat-docente" class="p-4 border-t border-softSand flex gap-2 bg-alabaster/10 shrink-0">
+                            <input type="text" id="input-texto-mensagem-docente" required maxlength="2000" placeholder="Digite sua orientação para o aluno..." class="flex-1 bg-white border border-softSand rounded-xl px-4 py-3 text-xs text-darkSlate focus:outline-none focus:border-terracotta">
+                            <button type="submit" id="btn-enviar-msg" class="bg-terracotta hover:bg-[#c44e2d] text-white px-4 rounded-xl transition-all shadow-sm flex items-center justify-center">
                                 <i class="ph ph-paper-plane-right-bold text-base"></i>
                             </button>
                         </form>
@@ -478,45 +514,116 @@
         </main>
     </div>
 
-    <!-- MODAL 1: CORREÇÃO DE TAREFA -->
-    <div id="modal-correcao-tarefa" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 text-darkSlate shadow-2xl">
+    <!-- MODAL 1: AUTORIZAR NOVO ALUNO (CONVITE) -->
+    <div id="modal-novo-convite" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 text-darkSlate shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Autorizar Novo Aluno</h3>
+                    <p class="text-xs text-darkSlate/60">Libere o Gmail do aluno e pré-configure a jornada dele.</p>
+                </div>
+                <button type="button" id="btn-fechar-modal-convite" class="text-darkSlate/40 hover:text-darkSlate p-1"><i class="ph ph-x-bold text-lg"></i></button>
+            </div>
+
+            <form id="form-novo-convite" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2 space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-deepBlue block">E-mail Google do Aluno *</label>
+                        <input type="email" id="convite-email" required placeholder="aluno@gmail.com" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-semibold text-deepBlue">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Nome do Aluno</label>
+                        <input type="text" id="convite-nome" maxlength="100" placeholder="Ex: Rodrigo Mendes" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Nível CEFR Inicial</label>
+                        <select id="convite-nivel" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-bold text-deepBlue">
+                            <option value="A0">Nível A0</option>
+                            <option value="A1" selected>Nível A1</option>
+                            <option value="A2">Nível A2</option>
+                            <option value="B1">Nível B1</option>
+                            <option value="B2">Nível B2</option>
+                            <option value="C1">Nível C1</option>
+                            <option value="C2">Nível C2</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-terracotta block">Horário Fixo</label>
+                        <input type="text" id="convite-horario" maxlength="100" placeholder="Ex: Terça e Quinta 19:00" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Pacote de Aulas</label>
+                        <input type="number" id="convite-total-aulas" min="1" value="24" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-bold">
+                    </div>
+                    <div class="sm:col-span-2 space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Link Permanente da Sala (Meet / Zoom)</label>
+                        <input type="url" id="convite-link" maxlength="500" placeholder="https://meet.google.com/..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Mensalidade (R$)</label>
+                        <input type="number" step="0.01" min="0" id="convite-mensalidade" value="0" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-bold">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Dia de Vencimento</label>
+                        <input type="number" min="1" max="31" id="convite-vencimento" value="10" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-bold">
+                    </div>
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="button" id="btn-cancelar-convite" class="flex-1 bg-alabaster text-darkSlate font-bold text-xs py-3 rounded-xl uppercase border border-softSand">Cancelar</button>
+                    <button type="submit" id="btn-salvar-convite" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Autorizar &amp; Copiar Link</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: CORREÇÃO DE TAREFA DE FALA -->
+    <div id="modal-correcao-tarefa" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 text-darkSlate shadow-2xl">
             <div class="border-b border-softSand pb-3">
-                <h3 id="titulo-modal-correcao" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Corrigir Tarefa</h3>
+                <h3 id="titulo-modal-correcao" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Feedback de Fala</h3>
                 <p id="subtitulo-modal-correcao" class="text-xs text-darkSlate/60 mt-0.5"></p>
             </div>
-            <textarea id="campo-feedback-pedagogico" rows="5" maxlength="3000" placeholder="Escreva o feedback estratégico andragógico..." class="w-full text-sm bg-alabaster border rounded-xl p-4 font-medium focus:outline-none focus:border-deepBlue resize-none"></textarea>
+            <div id="box-nota-aluno-modal" class="hidden bg-alabaster p-3 rounded-xl border border-softSand text-xs text-darkSlate/80"></div>
+            <textarea id="campo-feedback-pedagogico" rows="5" maxlength="5000" placeholder="Escreva o feedback sobre pronúncia, vocabulário, estrutura e fluência..." class="w-full text-sm bg-alabaster border border-softSand rounded-xl p-4 font-medium focus:outline-none focus:border-deepBlue resize-none"></textarea>
             <div class="flex gap-3">
-                <button type="button" onclick="fecharModalCorrecaoTarefa()" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border">Cancelar</button>
-                <button type="button" id="btn-confirmar-feedback" onclick="confirmarFeedbackTarefaSupabase()" class="flex-1 bg-terracotta text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Aprovar e Concluir</button>
+                <button type="button" id="btn-fechar-modal-correcao" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Cancelar</button>
+                <button type="button" id="btn-confirmar-feedback" class="flex-1 bg-terracotta text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Enviar Feedback</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL 2: PRONTUÁRIO E DIÁRIO DE CLASSE -->
-    <div id="modal-diario-aluno" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 text-darkSlate shadow-2xl">
+    <!-- MODAL 3: PRONTUÁRIO E DIÁRIO DE CLASSE -->
+    <div id="modal-diario-aluno" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 text-darkSlate shadow-2xl max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-softSand pb-3">
                 <div>
                     <h3 id="titulo-modal-diario" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Diário &amp; Prontuário</h3>
-                    <p id="subtitulo-modal-diario" class="text-[11px] text-darkSlate/60 font-medium">Registro rápido pós-aula e anotações andragógicas</p>
+                    <p class="text-[11px] text-darkSlate/60 font-medium">Anotações privadas do professor (invisíveis para o aluno)</p>
                 </div>
                 <span id="badge-nivel-diario" class="bg-deepBlue text-white text-[10px] font-black px-2.5 py-1 rounded-lg uppercase">A1</span>
             </div>
 
+            <!-- Diagnóstico respondido pelo aluno no 1º acesso -->
+            <div id="box-diagnostico-aluno" class="bg-alabaster/70 border border-softSand rounded-2xl p-3.5 space-y-1.5 text-xs">
+                <p class="text-[10px] font-black uppercase text-terracotta tracking-wider">Diagnóstico Andragógico do Aluno</p>
+                <p id="diag-profissao-objetivo" class="font-semibold text-deepBlue"></p>
+                <p id="diag-frustracao" class="text-darkSlate/75 italic leading-relaxed"></p>
+            </div>
+
             <div class="space-y-3">
                 <div>
-                    <label class="text-[10px] font-bold uppercase text-darkSlate/70 block mb-1">Anotações Pedagógicas / Objetivos do Aluno</label>
-                    <textarea id="diario-notas-aluno" rows="4" maxlength="2000" placeholder="Ex: Trabalhando fluência para reuniões em inglês; revisar Phrasal Verbs..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 focus:outline-none focus:border-deepBlue resize-none"></textarea>
+                    <label class="text-[10px] font-bold uppercase text-darkSlate/70 block mb-1">Notas Pedagógicas Privadas</label>
+                    <textarea id="diario-notas-aluno" rows="4" maxlength="10000" placeholder="Registre vocabulário trabalhado, pontos de atenção fonética e próximos passos..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 focus:outline-none focus:border-deepBlue resize-none"></textarea>
                 </div>
 
                 <div class="bg-alabaster/60 border border-softSand rounded-2xl p-4 space-y-3">
-                    <p class="text-[10px] font-black uppercase text-deepBlue tracking-wider">Registro Rápido da Aula de Hoje</p>
+                    <p class="text-[10px] font-black uppercase text-deepBlue tracking-wider">Registro Rápido de Frequência</p>
                     <div class="grid grid-cols-2 gap-3">
-                        <button type="button" onclick="registrarPresencaRapida(true)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
-                            <i class="ph ph-check-bold"></i> +1 Aula Dada
+                        <button type="button" id="btn-presenca-sim" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
+                            <i class="ph ph-check-bold"></i> +1 Aula Concluída
                         </button>
-                        <button type="button" onclick="registrarPresencaRapida(false)" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
+                        <button type="button" id="btn-presenca-falta" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
                             <i class="ph ph-x-bold"></i> Registrar Falta
                         </button>
                     </div>
@@ -524,1161 +631,28 @@
             </div>
 
             <div class="flex gap-3 pt-1">
-                <button type="button" onclick="fecharModalDiario()" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Fechar</button>
-                <button type="button" id="btn-salvar-notas-diario" onclick="salvarNotasPedagogicasDiario()" class="flex-1 bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Salvar Anotações</button>
+                <button type="button" id="btn-fechar-modal-diario" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Fechar</button>
+                <button type="button" id="btn-salvar-notas-diario" class="flex-1 bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Salvar Prontuário</button>
             </div>
         </div>
     </div>
 
-    <!-- CONTAINER DE TOASTS (NOTIFICAÇÕES ELEGANTES) -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
-
-    <script>
-        const SUPABASE_URL = "https://vdijidtfmlskqyaxjlqx.supabase.co";
-        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWppZHRmbWxza3F5YXhqbHF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NTExMDIsImV4cCI6MjExMTIyNzEwMn0.NRkU-tBXMMzqjpipryxFAaYHfnff_5TZTVlmrb-DNJ4";
-        const GOOGLE_CLIENT_ID = "848575607789-sqn5a6v0ossciijg49afq0vc6ma14pmq.apps.googleusercontent.com";
-        const GOOGLE_FOLDER_ID = "12hvoy5TxF2_krU4o0xixynGy7Q6PnBYx";
-
-        const falaDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        let cacheGlobalAlunos = [];
-        let cacheGlobalTarefasPendentes = [];
-        let googleAccessToken = null;
-        let urlPublicaGeradaNoDrive = null;
-        let tarefaSelecionadaIdParaFeedback = null;
-        let alunoSelecionadoModalDiario = null;
-        
-        let idAlunoSelecionadoAtivoChat = null;
-        let idProfessorLogadoSessao = null;
-
-        const FORMATOS_PERMITIDOS = Object.freeze(["Podcast", "Vídeo", "Documento"]);
-        const NIVEIS_CEFR = Object.freeze(["A0", "A1", "A2", "B1", "B2", "C1", "C2"]);
-        const DOMINIOS_AVATAR_PERMITIDOS = Object.freeze([
-            "lh3.googleusercontent.com",
-            "vdijidtfmlskqyaxjlqx.supabase.co"
-        ]);
-
-        // Sistema de Toast elegante no lugar de alert()
-        function mostrarToast(mensagem, tipo = 'sucesso') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-
-            const cores = {
-                sucesso: 'bg-deepBlue border-terracotta text-white',
-                erro: 'bg-rose-700 border-rose-400 text-white',
-                aviso: 'bg-amber-600 border-amber-300 text-white'
-            };
-
-            const icones = {
-                sucesso: 'ph-check-circle-bold text-terracotta',
-                erro: 'ph-warning-circle-bold text-white',
-                aviso: 'ph-info-bold text-white'
-            };
-
-            const toast = document.createElement('div');
-            toast.className = `pointer-events-auto border-l-4 ${cores[tipo] || cores.sucesso} px-4 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 text-xs font-semibold toast-enter`;
-            toast.innerHTML = `
-                <i class="ph ${icones[tipo] || icones.sucesso} text-lg shrink-0"></i>
-                <span class="leading-snug">${sanitize(mensagem)}</span>
-            `;
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 3800);
-        }
-
-        function sanitize(string) {
-            if (string === null || string === undefined) return '';
-            const temp = document.createElement('div');
-            temp.textContent = String(string);
-            return temp.innerHTML;
-        }
-
-        function limparTextoLinhaUnica(texto) {
-            if (typeof texto !== 'string') return "";
-            return texto
-                .replace(/[\r\n\t\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, " ")
-                .replace(/\s{2,}/g, " ")
-                .trim();
-        }
-
-        function validarUrlHttps(url) {
-            if (!url || typeof url !== 'string') return null;
-            try {
-                const parsed = new URL(url.trim());
-                return parsed.protocol === 'https:' ? parsed.href : null;
-            } catch {
-                return null;
-            }
-        }
-
-        function validarUrlAvatar(url) {
-            const limpa = validarUrlHttps(url);
-            if (!limpa) return null;
-            try {
-                const parsed = new URL(limpa);
-                return DOMINIOS_AVATAR_PERMITIDOS.includes(parsed.hostname) ? parsed.href : null;
-            } catch {
-                return null;
-            }
-        }
-
-        function atualizarSininho(quantidade) {
-            const badge = document.getElementById('badge-notificacao');
-            const textoDropdown = document.getElementById('texto-notificacao-dropdown');
-            if (!badge) return;
-
-            if (quantidade <= 0) {
-                badge.style.display = 'none';
-                if (textoDropdown) textoDropdown.textContent = "Nenhuma entrega pendente no momento.";
-            } else {
-                badge.style.display = 'block';
-                badge.textContent = quantidade > 99 ? '99+' : String(quantidade);
-                if (textoDropdown) textoDropdown.textContent = `Você possui ${quantidade} tarefa(s) aguardando correção no Laboratório.`;
-            }
-        }
-
-        // =========================================================================
-        // CONTROLE DE ACESSO RÍGIDO NO CARREGAMENTO
-        // =========================================================================
-        window.addEventListener('DOMContentLoaded', async () => {
-            try {
-                const opcoesData = { weekday: 'long', day: '2-digit', month: 'long' };
-                const dataFormatada = new Date().toLocaleDateString('pt-BR', opcoesData);
-                const elData = document.getElementById('data-hoje-header');
-                if (elData) elData.textContent = dataFormatada;
-
-                const { data: { session }, error: sessionError } = await falaDb.auth.getSession();
-                if (sessionError || !session || !session.user) {
-                    window.location.replace("index.html");
-                    return;
-                }
-
-                const { data: perfil, error: perfilError } = await falaDb
-                    .from('perfis')
-                    .select('tipo_usuario, nome, avatar_url')
-                    .eq('id', session.user.id)
-                    .single();
-
-                if (perfilError || !perfil || (perfil.tipo_usuario !== 'professor' && perfil.tipo_usuario !== 'admin')) {
-                    window.location.replace("aluno.html");
-                    return;
-                }
-
-                document.getElementById('app-body').classList.remove('hidden');
-
-                idProfessorLogadoSessao = session.user.id;
-                const userEmail = session.user.email || "";
-                const nomeBase = limparTextoLinhaUnica(perfil.nome || session.user.user_metadata?.full_name || userEmail.split('@')[0]);
-                const primeiroNome = nomeBase.split(' ')[0] || "Docente";
-                const nomeFormatado = primeiroNome.charAt(0).toUpperCase() + primeiroNome.slice(1).toLowerCase();
-
-                document.getElementById('prof-header-nome').textContent = nomeFormatado;
-
-                const avatarSeguro = validarUrlAvatar(perfil.avatar_url || session.user.user_metadata?.avatar_url);
-                if (avatarSeguro) {
-                    document.getElementById('prof-header-avatar').src = avatarSeguro;
-                }
-
-                googleAccessToken = sessionStorage.getItem('google_oauth_token');
-                const hash = window.location.hash;
-                if (hash && hash.includes("access_token")) {
-                    const params = new URLSearchParams(hash.replace("#", "?"));
-                    const tokenRecebido = params.get("access_token");
-                    const stateRecebido = params.get("state");
-                    const stateEsperado = sessionStorage.getItem('google_oauth_state');
-
-                    sessionStorage.removeItem('google_oauth_state');
-
-                    if (tokenRecebido && stateRecebido && stateRecebido === stateEsperado) {
-                        googleAccessToken = tokenRecebido;
-                        sessionStorage.setItem('google_oauth_token', googleAccessToken);
-                    }
-                    history.replaceState(null, "", window.location.pathname + window.location.search);
-                }
-                
-                atualizarStatusVisualOAuth();
-                await buscarListaAlunosDoBanco();
-                inicializarCanalMensagensRealtime();
-
-            } catch (err) {
-                console.error("Falha na verificação de acesso.");
-                window.location.replace("index.html"); 
-            }
-        });
-
-        function atualizarStatusVisualOAuth() {
-            const txt = document.getElementById('txt-status-oauth');
-            const btn = document.getElementById('btn-conectar-oauth');
-            if (!txt || !btn) return;
-            if (googleAccessToken) {
-                txt.innerHTML = "<span class='text-emerald-700 font-bold'>Autenticado com sucesso!</span> Integração ativa.";
-                btn.className = "hidden";
-            } else {
-                txt.innerHTML = "<span class='text-rose-700 font-bold'>Desconectado.</span> Conecte para realizar uploads.";
-                btn.className = "bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-4 py-2.5 rounded-xl uppercase tracking-widest transition-all";
-            }
-        }
-
-        function autenticarProfessorGoogleOAuth() {
-            const state = crypto.randomUUID();
-            sessionStorage.setItem('google_oauth_state', state);
-            const redirectUri = window.location.origin + window.location.pathname;
-            const scope = "https://www.googleapis.com/auth/drive.file"; 
-            const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(GOOGLE_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(state)}`;
-            window.location.href = authUrl;
-        }
-
-        function encerrarSessaoProfessor() {
-            sessionStorage.removeItem('google_oauth_token');
-            sessionStorage.removeItem('google_oauth_state');
-            falaDb.auth.signOut().then(() => {
-                window.location.replace("index.html");
-            });
-        }
-
-        // =========================================================================
-        // BUSCA DE ALUNOS E RENDERIZAÇÃO GLOBAL
-        // =========================================================================
-        async function buscarListaAlunosDoBanco() {
-            try {
-                const { data: alunos, error } = await falaDb
-                    .from('perfis')
-                    .select('*')
-                    .eq('tipo_usuario', 'aluno')
-                    .order('nome', { ascending: true });
-                if (error) throw error;
-                
-                cacheGlobalAlunos = alunos || [];
-                document.getElementById('card-ativos-total').innerText = cacheGlobalAlunos.length.toString().padStart(2, '0');
-                
-                renderVisaoGeralHoje(cacheGlobalAlunos);
-                renderAgendaSemanal(cacheGlobalAlunos);
-                renderGridGestaoAlunos(cacheGlobalAlunos);
-                renderFinanceiroAlunos(cacheGlobalAlunos);
-                povoarDropdownsAlunos(cacheGlobalAlunos);
-                povoarListaLateralMensagens(cacheGlobalAlunos);
-                await carregarFilaTarefasPendenteSupabase();
-            } catch (err) {
-                console.error("Falha ao carregar lista de alunos.");
-            }
-        }
-
-        // =========================================================================
-        // 1. VISÃO GERAL: AULAS DE HOJE E RADAR DE ATENÇÃO
-        // =========================================================================
-        function identificarDiaSemanaAluno(horarioStr) {
-            if (!horarioStr) return null;
-            const s = horarioStr.toLowerCase();
-            if (s.includes('segunda') || s.includes('seg')) return 1;
-            if (s.includes('terça') || s.includes('terca') || s.includes('ter')) return 2;
-            if (s.includes('quarta') || s.includes('qua')) return 3;
-            if (s.includes('quinta') || s.includes('qui')) return 4;
-            if (s.includes('sexta') || s.includes('sex')) return 5;
-            return null;
-        }
-
-        function renderVisaoGeralHoje(alunos) {
-            const containerHoje = document.getElementById('lista-aulas-hoje');
-            const containerRadar = document.getElementById('lista-alertas-radar');
-            const kpiHoje = document.getElementById('card-aulas-hoje-total');
-            if (!containerHoje || !containerRadar) return;
-
-            const diaAtual = new Date().getDay(); // 1=Seg .. 5=Sex
-            const alunosHoje = alunos.filter(a => identificarDiaSemanaAluno(a.horario_fixo) === diaAtual);
-
-            if (kpiHoje) kpiHoje.innerText = alunosHoje.length.toString().padStart(2, '0');
-
-            containerHoje.innerHTML = "";
-            if (alunosHoje.length === 0) {
-                const msgDescanso = (diaAtual === 0 || diaAtual === 6)
-                    ? "Fim de semana livre! Nenhuma aula agendada."
-                    : "Nenhuma aula fixa registrada para hoje.";
-                containerHoje.innerHTML = `<p class="text-xs text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">${msgDescanso}</p>`;
-            } else {
-                alunosHoje.forEach(a => {
-                    const linkSala = validarUrlHttps(a.link_aula);
-                    const nivel = a.nivel_cefr || 'A1';
-                    const div = document.createElement('div');
-                    div.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-alabaster/50 border border-softSand hover:border-terracotta/50 transition-all";
-                    div.innerHTML = `
-                        <div class="flex items-center gap-3">
-                            <span class="bg-deepBlue text-white font-montserrat font-black text-[10px] px-2.5 py-1.5 rounded-lg">${sanitize(nivel)}</span>
-                            <div>
-                                <p class="text-xs font-black text-deepBlue uppercase">${sanitize(a.nome || a.email)}</p>
-                                <p class="text-[11px] font-semibold text-terracotta">${sanitize(a.horario_fixo)}</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="abrirModalDiario('${sanitize(a.id)}')" class="bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[10px] font-bold px-3 py-2 rounded-xl uppercase tracking-wider transition-colors">
-                                Diário
-                            </button>
-                            ${linkSala 
-                                ? `<a href="${sanitize(linkSala)}" target="_blank" rel="noopener noreferrer" class="bg-terracotta hover:bg-[#c44e2d] text-white text-[10px] font-black px-3.5 py-2 rounded-xl uppercase tracking-wider shadow-xs transition-colors flex items-center gap-1.5">
-                                    <i class="ph ph-video-camera-bold"></i> Entrar na Sala
-                                   </a>`
-                                : `<span class="text-[10px] text-darkSlate/40 font-semibold px-2">Sem link</span>`
-                            }
-                        </div>
-                    `;
-                    containerHoje.appendChild(div);
-                });
-            }
-
-            // Radar de Atenção (Evasão, Fim de Pacote, Financeiro Atrasado)
-            const alertas = [];
-            alunos.forEach(a => {
-                if ((a.faltas_seguidas || 0) >= 2) {
-                    alertas.push({ tipo: 'rose', texto: `${a.nome || 'Aluno'} acumula ${a.faltas_seguidas} faltas seguidas.` });
-                }
-                const concluidas = Number(a.aulas_concluidas) || 0;
-                const total = Number(a.total_aulas_contrato) || 24;
-                if (total - concluidas <= 2 && total > 0) {
-                    alertas.push({ tipo: 'amber', texto: `Pacote de ${a.nome || 'Aluno'} está acabando (${concluidas}/${total}).` });
-                }
-                if (a.status_financeiro === 'Atrasado') {
-                    alertas.push({ tipo: 'rose', texto: `Mensalidade em atraso: ${a.nome || 'Aluno'}.` });
-                }
-            });
-
-            containerRadar.innerHTML = "";
-            if (alertas.length === 0) {
-                containerRadar.innerHTML = `<p class="text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">Tudo em ordem com a turma!</p>`;
-            } else {
-                alertas.slice(0, 6).forEach(al => {
-                    const corBox = al.tipo === 'rose' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-800';
-                    const item = document.createElement('div');
-                    item.className = `p-3 rounded-xl border ${corBox} font-semibold leading-snug`;
-                    item.textContent = al.texto;
-                    containerRadar.appendChild(item);
-                });
-            }
-        }
-
-        // =========================================================================
-        // 2. AGENDA SEMANAL (SEGUNDA A SEXTA)
-        // =========================================================================
-        function renderAgendaSemanal(alunos) {
-            const grid = document.getElementById('grid-agenda-semanal');
-            if (!grid) return;
-            grid.innerHTML = "";
-
-            const dias = [
-                { num: 1, nome: 'Segunda-feira' },
-                { num: 2, nome: 'Terça-feira' },
-                { num: 3, nome: 'Quarta-feira' },
-                { num: 4, nome: 'Quinta-feira' },
-                { num: 5, nome: 'Sexta-feira' }
-            ];
-
-            const hojeNum = new Date().getDay();
-
-            dias.forEach(dia => {
-                const alunosDoDia = alunos.filter(a => identificarDiaSemanaAluno(a.horario_fixo) === dia.num);
-                const ehHoje = dia.num === hojeNum;
-
-                const col = document.createElement('div');
-                col.className = `bg-white rounded-3xl border ${ehHoje ? 'border-terracotta ring-1 ring-terracotta/30' : 'border-softSand'} p-4 flex flex-col space-y-3 shadow-xs min-h-[340px]`;
-
-                let cardsHTML = "";
-                if (alunosDoDia.length === 0) {
-                    cardsHTML = `<div class="flex-1 flex items-center justify-center text-center p-4"><span class="text-[11px] text-darkSlate/35 font-medium">Horário livre</span></div>`;
-                } else {
-                    alunosDoDia.forEach(a => {
-                        const horaMatch = (a.horario_fixo || "").match(/(\d{2}:\d{2})/);
-                        const horaTexto = horaMatch ? horaMatch[1] : a.horario_fixo;
-                        const linkSala = validarUrlHttps(a.link_aula);
-
-                        cardsHTML += `
-                            <div class="bg-alabaster border border-softSand rounded-2xl p-3 space-y-2">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-[10px] font-black text-terracotta bg-terracotta/10 px-2 py-0.5 rounded">${sanitize(horaTexto)}</span>
-                                    <span class="text-[9px] font-black text-deepBlue bg-white px-1.5 py-0.5 rounded border border-softSand">${sanitize(a.nivel_cefr || 'A1')}</span>
-                                </div>
-                                <p class="text-xs font-bold text-deepBlue uppercase truncate">${sanitize(a.nome || a.email)}</p>
-                                <div class="flex items-center gap-1.5 pt-1">
-                                    <button type="button" onclick="abrirModalDiario('${sanitize(a.id)}')" class="flex-1 bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[9px] font-bold py-1.5 rounded-lg uppercase">Diário</button>
-                                    ${linkSala ? `<a href="${sanitize(linkSala)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-deepBlue text-white text-[9px] font-bold py-1.5 rounded-lg uppercase text-center">Sala</a>` : ''}
-                                </div>
-                            </div>
-                        `;
-                    });
-                }
-
-                col.innerHTML = `
-                    <div class="border-b border-softSand pb-2.5 flex items-center justify-between">
-                        <span class="font-montserrat text-xs font-black uppercase ${ehHoje ? 'text-terracotta' : 'text-deepBlue'}">${dia.nome}</span>
-                        ${ehHoje ? '<span class="text-[8px] font-black bg-terracotta text-white px-1.5 py-0.5 rounded uppercase">Hoje</span>' : ''}
-                    </div>
-                    <div class="flex-1 flex flex-col space-y-2.5">${cardsHTML}</div>
-                `;
-                grid.appendChild(col);
-            });
-        }
-
-        // =========================================================================
-        // 3. GESTÃO DE ALUNOS + MODAL DIÁRIO
-        // =========================================================================
-        function filtrarCardsAlunos() {
-            const termo = (document.getElementById('filtro-busca-aluno')?.value || "").toLowerCase().trim();
-            if (!termo) {
-                renderGridGestaoAlunos(cacheGlobalAlunos);
-                return;
-            }
-            const filtrados = cacheGlobalAlunos.filter(a => 
-                (a.nome || "").toLowerCase().includes(termo) || 
-                (a.email || "").toLowerCase().includes(termo)
-            );
-            renderGridGestaoAlunos(filtrados);
-        }
-
-        function renderGridGestaoAlunos(listaAlunos) {
-            const container = document.getElementById('grid-alunos-supabase');
-            if(!container) return; 
-            container.innerHTML = "";
-            
-            listaAlunos.forEach(aluno => {
-                const id = aluno.id;
-                const card = document.createElement('div');
-                let cardClass = "bg-white border border-softSand rounded-3xl p-5 space-y-4 shadow-xs";
-                let badgeHTML = `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">Ativo</span>`;
-                
-                if ((aluno.faltas_seguidas || 0) >= 2) {
-                    cardClass += " alerta-evasao-pulse";
-                    badgeHTML = `<span class="bg-rose-100 text-rose-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase animate-pulse">Evasão (${aluno.faltas_seguidas} faltas)</span>`;
-                }
-                card.className = cardClass;
-
-                const nivelAtual = aluno.nivel_cefr || 'A1';
-                const optionsNivel = NIVEIS_CEFR.map(nv => `<option value="${nv}" ${nv === nivelAtual ? 'selected' : ''}>Nível ${nv}</option>`).join('');
-
-                card.innerHTML = `
-                    <div class="flex items-start justify-between gap-2 border-b border-softSand pb-3">
-                        <div class="flex flex-col min-w-0">
-                            <h3 class="font-montserrat text-sm font-black text-deepBlue uppercase tracking-wide leading-tight truncate">${sanitize(aluno.nome || 'Sem nome')}</h3>
-                            <span class="text-[10px] text-darkSlate/50 truncate">${sanitize(aluno.email)}</span>
-                        </div>
-                        <div class="shrink-0">${badgeHTML}</div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Nível CEFR</label>
-                            <select id="nivel-${sanitize(id)}" class="w-full text-xs font-bold bg-alabaster border border-softSand rounded-xl px-2.5 py-2 text-deepBlue focus:outline-none">
-                                ${optionsNivel}
-                            </select>
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[9px] font-bold uppercase block text-terracotta"><i class="ph ph-clock-bold"></i> Horário Fixo</label>
-                            <input type="text" id="horario-${sanitize(id)}" maxlength="100" value="${sanitize(aluno.horario_fixo || '')}" placeholder="Ex: Terça 19:30" class="w-full text-xs font-semibold bg-alabaster border border-softSand rounded-xl px-2.5 py-2 text-deepBlue focus:outline-none focus:border-terracotta">
-                        </div>
-                    </div>
-
-                    <div class="space-y-1">
-                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Link Permanente de Aula</label>
-                        <input type="url" id="link-${sanitize(id)}" maxlength="500" value="${sanitize(aluno.link_aula || '')}" placeholder="https://meet.google.com/..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2">
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Aulas Dadas</label>
-                            <input type="number" min="0" id="concluidas-${sanitize(id)}" value="${Number(aluno.aulas_concluidas) || 0}" class="w-full text-center text-xs border border-softSand rounded-xl py-2 font-bold text-deepBlue bg-alabaster">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Total Contrato</label>
-                            <input type="number" min="1" id="total-${sanitize(id)}" value="${Number(aluno.total_aulas_contrato) || 24}" class="w-full text-center text-xs bg-alabaster border border-softSand rounded-xl py-2 font-bold">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                        <button type="button" onclick="abrirModalDiario('${sanitize(id)}')" class="bg-alabaster hover:bg-softSand/50 text-deepBlue border border-softSand text-[10px] py-2.5 rounded-xl font-bold uppercase flex items-center justify-center gap-1 transition-colors">
-                            <i class="ph ph-notebook-bold text-terracotta"></i> Diário / Notas
-                        </button>
-                        <button type="button" id="btn-salvar-${sanitize(id)}" class="bg-deepBlue hover:bg-darkSlate text-white text-[10px] py-2.5 rounded-xl font-bold uppercase flex items-center justify-center gap-1 shadow-sm transition-colors">
-                            <i class="ph ph-floppy-disk-bold text-terracotta"></i> Salvar Ficha
-                        </button>
-                    </div>
-                `;
-                container.appendChild(card);
-
-                document.getElementById(`btn-salvar-${id}`).addEventListener('click', () => {
-                    atualizarFichaAlunoBanco(id);
-                });
-            });
-        }
-
-        async function atualizarFichaAlunoBanco(id) {
-            const btn = document.getElementById(`btn-salvar-${id}`);
-            if (btn.disabled) return;
-
-            const nivel = document.getElementById(`nivel-${id}`).value;
-            const h = limparTextoLinhaUnica(document.getElementById(`horario-${id}`).value).slice(0, 100);
-            const l = document.getElementById(`link-${id}`).value.trim();
-            const c = Math.max(0, parseInt(document.getElementById(`concluidas-${id}`).value, 10) || 0);
-            const t = Math.max(1, parseInt(document.getElementById(`total-${id}`).value, 10) || 24);
-
-            if (l && !validarUrlHttps(l)) {
-                mostrarToast("O link permanente de aula deve começar com https://", "erro");
-                return;
-            }
-
-            btn.disabled = true;
-
-            try {
-                const { error } = await falaDb
-                    .from('perfis')
-                    .update({ 
-                        nivel_cefr: NIVEIS_CEFR.includes(nivel) ? nivel : 'A1',
-                        horario_fixo: h, 
-                        link_aula: l || null, 
-                        aulas_concluidas: c, 
-                        total_aulas_contrato: t 
-                    })
-                    .eq('id', id);
-                if (error) throw error;
-                mostrarToast("Ficha do aluno atualizada com sucesso!");
-                await buscarListaAlunosDoBanco();
-            } catch (err) { 
-                mostrarToast("Não foi possível atualizar a ficha. Verifique as colunas no Supabase.", "erro"); 
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        function abrirModalDiario(alunoId) {
-            const aluno = cacheGlobalAlunos.find(a => a.id === alunoId);
-            if (!aluno) return;
-            alunoSelecionadoModalDiario = aluno;
-
-            document.getElementById('titulo-modal-diario').textContent = (aluno.nome || 'Aluno').toUpperCase();
-            document.getElementById('badge-nivel-diario').textContent = aluno.nivel_cefr || 'A1';
-            document.getElementById('diario-notas-aluno').value = aluno.notas_pedagogicas || '';
-            document.getElementById('modal-diario-aluno').classList.remove('hidden');
-        }
-
-        function fecharModalDiario() {
-            document.getElementById('modal-diario-aluno').classList.add('hidden');
-            alunoSelecionadoModalDiario = null;
-        }
-
-        async function salvarNotasPedagogicasDiario() {
-            if (!alunoSelecionadoModalDiario) return;
-            const btn = document.getElementById('btn-salvar-notas-diario');
-            const notas = document.getElementById('diario-notas-aluno').value.trim();
-            btn.disabled = true;
-
-            try {
-                const { error } = await falaDb
-                    .from('perfis')
-                    .update({ notas_pedagogicas: notas })
-                    .eq('id', alunoSelecionadoModalDiario.id);
-                if (error) throw error;
-                mostrarToast("Anotações pedagógicas salvas!");
-                fecharModalDiario();
-                await buscarListaAlunosDoBanco();
-            } catch (err) {
-                mostrarToast("Erro ao salvar anotações.", "erro");
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        async function registrarPresencaRapida(presente) {
-            if (!alunoSelecionadoModalDiario) return;
-            const aluno = alunoSelecionadoModalDiario;
-
-            const novasAulas = presente ? (Number(aluno.aulas_concluidas) || 0) + 1 : (Number(aluno.aulas_concluidas) || 0);
-            const novasFaltas = presente ? 0 : (Number(aluno.faltas_seguidas) || 0) + 1;
-
-            try {
-                const { error } = await falaDb
-                    .from('perfis')
-                    .update({ aulas_concluidas: novasAulas, faltas_seguidas: novasFaltas })
-                    .eq('id', aluno.id);
-                if (error) throw error;
-
-                mostrarToast(presente ? "+1 aula concluída registrada!" : "Falta registrada no histórico.", presente ? "sucesso" : "aviso");
-                fecharModalDiario();
-                await buscarListaAlunosDoBanco();
-            } catch (err) {
-                mostrarToast("Erro ao registrar frequência.", "erro");
-            }
-        }
-
-        // =========================================================================
-        // 4. MÓDULO FINANCEIRO
-        // =========================================================================
-        function renderFinanceiroAlunos(alunos) {
-            const tbody = document.getElementById('tabela-financeiro-alunos');
-            if (!tbody) return;
-            tbody.innerHTML = "";
-
-            let totalRecebido = 0;
-            let totalPendente = 0;
-            let totalAtrasado = 0;
-
-            if (alunos.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-darkSlate/40">Nenhum aluno cadastrado.</td></tr>`;
-                return;
-            }
-
-            alunos.forEach(a => {
-                const valor = parseFloat(a.valor_mensalidade) || 0;
-                const diaVenc = a.dia_vencimento || 10;
-                const status = a.status_financeiro || 'Pendente';
-
-                if (status === 'Pago') totalRecebido += valor;
-                else if (status === 'Atrasado') totalAtrasado += valor;
-                else totalPendente += valor;
-
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-alabaster/40 transition-colors";
-                tr.innerHTML = `
-                    <td class="p-4 font-bold text-deepBlue">${sanitize(a.nome || a.email)}</td>
-                    <td class="p-4">
-                        <input type="number" step="0.01" min="0" id="fin-valor-${sanitize(a.id)}" value="${valor.toFixed(2)}" class="w-28 bg-alabaster border border-softSand rounded-lg px-2.5 py-1.5 font-bold text-deepBlue">
-                    </td>
-                    <td class="p-4">
-                        <input type="number" min="1" max="31" id="fin-dia-${sanitize(a.id)}" value="${diaVenc}" class="w-16 text-center bg-alabaster border border-softSand rounded-lg px-2 py-1.5 font-bold">
-                    </td>
-                    <td class="p-4 font-semibold text-darkSlate/70">${Number(a.aulas_concluidas) || 0} / ${Number(a.total_aulas_contrato) || 24}</td>
-                    <td class="p-4">
-                        <select id="fin-status-${sanitize(a.id)}" class="text-xs font-bold rounded-lg px-2.5 py-1.5 border border-softSand bg-alabaster">
-                            <option value="Pago" ${status === 'Pago' ? 'selected' : ''}>Pago</option>
-                            <option value="Pendente" ${status === 'Pendente' ? 'selected' : ''}>Pendente</option>
-                            <option value="Atrasado" ${status === 'Atrasado' ? 'selected' : ''}>Atrasado</option>
-                        </select>
-                    </td>
-                    <td class="p-4 text-center">
-                        <div class="flex items-center justify-center gap-2">
-                            <button type="button" onclick="salvarLinhaFinanceira('${sanitize(a.id)}')" class="bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase">Salvar</button>
-                            ${status !== 'Pago' ? `<button type="button" onclick="confirmarPagamentoRapido('${sanitize(a.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black px-3 py-1.5 rounded-lg uppercase">Dar Baixa</button>` : ''}
-                        </div>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            const formatarMoeda = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            document.getElementById('fin-total-recebido').textContent = formatarMoeda(totalRecebido);
-            document.getElementById('fin-total-pendente').textContent = formatarMoeda(totalPendente);
-            document.getElementById('fin-total-atrasado').textContent = formatarMoeda(totalAtrasado);
-            document.getElementById('card-recebido-mes-kpi').textContent = `R$ ${Math.round(totalRecebido)}`;
-        }
-
-        async function salvarLinhaFinanceira(alunoId) {
-            const valor = Math.max(0, parseFloat(document.getElementById(`fin-valor-${alunoId}`).value) || 0);
-            const dia = Math.min(31, Math.max(1, parseInt(document.getElementById(`fin-dia-${alunoId}`).value, 10) || 10));
-            const status = document.getElementById(`fin-status-${alunoId}`).value;
-
-            try {
-                const { error } = await falaDb
-                    .from('perfis')
-                    .update({ valor_mensalidade: valor, dia_vencimento: dia, status_financeiro: status })
-                    .eq('id', alunoId);
-                if (error) throw error;
-                mostrarToast("Dados financeiros atualizados!");
-                await buscarListaAlunosDoBanco();
-            } catch (err) {
-                mostrarToast("Erro ao atualizar financeiro. Verifique as colunas no banco.", "erro");
-            }
-        }
-
-        async function confirmarPagamentoRapido(alunoId) {
-            try {
-                const { error } = await falaDb
-                    .from('perfis')
-                    .update({ status_financeiro: 'Pago' })
-                    .eq('id', alunoId);
-                if (error) throw error;
-                mostrarToast("Pagamento confirmado com sucesso!");
-                await buscarListaAlunosDoBanco();
-            } catch (err) {
-                mostrarToast("Erro ao confirmar pagamento.", "erro");
-            }
-        }
-
-        // =========================================================================
-        // 5. CAIXA DE ENTRADA (REALTIME CHAT)
-        // =========================================================================
-        function povoarDropdownsAlunos(alunos) {
-            const select = document.getElementById('select-aluno-material');
-            if(!select) return;
-            select.innerHTML = `<option value="" disabled selected>Selecione o aluno ativo...</option>`;
-            alunos.forEach(a => {
-                const opt = document.createElement('option');
-                opt.value = a.id;
-                opt.textContent = a.nome || a.email;
-                select.appendChild(opt);
-            });
-        }
-
-        function povoarListaLateralMensagens(alunos) {
-            const listaLateralChat = document.getElementById('lista-conversas-alunos-emails');
-            if (!listaLateralChat) return;
-            listaLateralChat.innerHTML = "";
-            
-            alunos.forEach(a => {
-                const nomeExibicao = a.nome || a.email;
-                const btn = document.createElement('button');
-                btn.type = "button";
-                btn.id = `chat-btn-aluno-${a.id}`;
-                btn.className = "w-full text-left p-4 hover:bg-alabaster transition-colors flex items-center justify-between gap-2 border-b border-softSand/30 outline-none";
-                
-                btn.innerHTML = `
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-8 h-8 rounded-full bg-darkSlate text-white font-montserrat font-black flex items-center justify-center text-[10px] shrink-0">${sanitize(nomeExibicao.charAt(0).toUpperCase())}</div>
-                        <span class="font-semibold truncate uppercase">${sanitize(nomeExibicao)}</span>
-                    </div>
-                    <span id="dot-nao-lida-${sanitize(a.id)}" class="hidden w-2 h-2 rounded-full bg-terracotta shrink-0"></span>
-                `;
-                btn.addEventListener('click', () => abrirSessaoChatIndividual(a.id, nomeExibicao));
-                listaLateralChat.appendChild(btn);
-            });
-        }
-
-        async function abrirSessaoChatIndividual(alunoId, alunoNome) {
-            idAlunoSelecionadoAtivoChat = alunoId;
-            document.getElementById('chat-header-nome').textContent = alunoNome.toUpperCase();
-            document.getElementById('chat-header-sigla').textContent = alunoNome.charAt(0).toUpperCase();
-            
-            const dot = document.getElementById(`dot-nao-lida-${alunoId}`);
-            if (dot) dot.classList.add('hidden');
-            document.getElementById('badge-chat-nao-lido')?.classList.add('hidden');
-
-            await carregarMensagensTabelaSupabase();
-        }
-
-        async function carregarMensagensTabelaSupabase() {
-            if (!idAlunoSelecionadoAtivoChat || !idProfessorLogadoSessao) return;
-            try {
-                const { data: mensagens, error } = await falaDb
-                    .from('mensagens')
-                    .select('*')
-                    .or(`and(enviado_por.eq.${idProfessorLogadoSessao},recebido_por.eq.${idAlunoSelecionadoAtivoChat}),and(enviado_por.eq.${idAlunoSelecionadoAtivoChat},recebido_por.eq.${idProfessorLogadoSessao})`)
-                    .eq('apagada', false)
-                    .order('created_at', { ascending: true });
-
-                if (error) throw error;
-                renderizerBaloesChatProfessor(mensagens || []);
-            } catch (err) {
-                console.error("Erro ao carregar mensagens.");
-            }
-        }
-
-        function renderizerBaloesChatProfessor(mensagens) {
-            const container = document.getElementById('corpo-historico-mensagens');
-            if (!container) return;
-            container.innerHTML = "";
-
-            if (mensagens.length === 0) {
-                container.innerHTML = `<p class="text-xs text-darkSlate/40 text-center py-10">Nenhuma diretriz enviada para este aluno ainda.</p>`;
-                return;
-            }
-
-            mensagens.forEach(msg => {
-                const souEuAutor = msg.enviado_por === idProfessorLogadoSessao;
-                const divWrapper = document.createElement('div');
-                divWrapper.className = `flex flex-col w-full max-w-[85%] ${souEuAutor ? 'ml-auto items-end' : 'mr-auto items-start'}`;
-                
-                const divBalao = document.createElement('div');
-                divBalao.className = `p-3 rounded-2xl text-xs leading-relaxed ${souEuAutor ? 'bg-terracotta text-white rounded-br-none' : 'bg-deepBlue text-softSand rounded-bl-none'}`;
-                divBalao.textContent = msg.texto;
-
-                const spanTime = document.createElement('span');
-                spanTime.className = 'text-[8px] text-darkSlate/40 mt-1 px-1';
-                spanTime.textContent = new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-
-                divWrapper.appendChild(divBalao);
-                divWrapper.appendChild(spanTime);
-                container.appendChild(divWrapper);
-            });
-            container.scrollTop = container.scrollHeight;
-        }
-
-        async function enviarMensagemDocenteRealtime(event) {
-            event.preventDefault();
-            if (!idAlunoSelecionadoAtivoChat || !idProfessorLogadoSessao) {
-                mostrarToast("Selecione um aluno ativo na lista lateral.", "aviso");
-                return;
-            }
-
-            const input = document.getElementById('input-texto-mensagem-docente');
-            const btn = document.getElementById('btn-enviar-msg');
-            const txt = input.value.trim();
-            if (!txt || txt.length > 2000) return;
-
-            input.value = "";
-            btn.disabled = true;
-
-            try {
-                const { error } = await falaDb
-                    .from('mensagens')
-                    .insert([{
-                        enviado_por: idProfessorLogadoSessao,
-                        recebido_por: idAlunoSelecionadoAtivoChat,
-                        texto: txt
-                    }]);
-                if (error) throw error;
-            } catch (err) {
-                mostrarToast("Não foi possível enviar a mensagem.", "erro");
-                input.value = txt;
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        function inicializarCanalMensagensRealtime() {
-            falaDb
-                .channel('db-mensagens-professor')
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagens' }, payload => {
-                    const nova = payload.new;
-                    if ((nova.enviado_por === idProfessorLogadoSessao && nova.recebido_por === idAlunoSelecionadoAtivoChat) ||
-                        (nova.enviado_por === idAlunoSelecionadoAtivoChat && nova.recebido_por === idProfessorLogadoSessao)) {
-                        carregarMensagensTabelaSupabase();
-                    } else if (nova.recebido_por === idProfessorLogadoSessao) {
-                        document.getElementById('badge-chat-nao-lido')?.classList.remove('hidden');
-                        document.getElementById(`dot-nao-lida-${nova.enviado_por}`)?.classList.remove('hidden');
-                        mostrarToast("Nova mensagem recebida de um aluno!", "aviso");
-                    }
-                })
-                .subscribe();
-        }
-
-        // =========================================================================
-        // 6. LABORATÓRIO DE CORREÇÃO
-        // =========================================================================
-        async function carregarFilaTarefasPendenteSupabase() {
-            try {
-                const { data: tareas, error } = await falaDb
-                    .from('respostas_tarefas')
-                    .select('id, aluno_id, nome_tarefa, data_entrega, link_drive, status')
-                    .eq('status', 'Aguardando Correção')
-                    .order('criado_em', { ascending: true });
-                if (error) throw error;
-                cacheGlobalTarefasPendentes = tareas || [];
-                document.getElementById('card-pendentes-total').innerText = cacheGlobalTarefasPendentes.length.toString().padStart(2, '0');
-                atualizarSininho(cacheGlobalTarefasPendentes.length);
-                processarFilaETimerDeVencimento24h();
-            } catch (err) {
-                console.error("Erro ao carregar fila de tarefas.");
-            }
-        }
-
-        function processarFilaETimerDeVencimento24h() {
-            const tbody = document.getElementById('tabela-fila-correcao');
-            const contadorBadge = document.getElementById('badge-contador-tarefas');
-            const alertaBox = document.getElementById('container-alerta-24h');
-            if(!tbody || !contadorBadge || !alertaBox) return;
-            
-            tbody.innerHTML = "";
-            contadorBadge.innerText = `${cacheGlobalTarefasPendentes.length} PENDENTES`;
-            alertaBox.classList.add('hidden');
-
-            if (cacheGlobalTarefasPendentes.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-darkSlate/40">Nenhuma tarefa pendente de triagem.</td></tr>`;
-                return;
-            }
-
-            const diasSemanaMapa = { 'domingo': 0, 'segunda': 1, 'terça': 2, 'quarta': 3, 'quinta': 4, 'sexta': 5, 'sabado': 6, 'sábado': 6 };
-            const agora = new Date();
-
-            cacheGlobalTarefasPendentes.forEach(tarefa => {
-                const alunoObj = cacheGlobalAlunos.find(a => a.id === tarefa.aluno_id) || { nome: "Estudante FALA", horario_fixo: "" };
-                let dispararAlerta24h = false;
-
-                if (alunoObj.horario_fixo) {
-                    const str = alunoObj.horario_fixo.toLowerCase();
-                    let diaEncontrado = null;
-                    for (let chave in diasSemanaMapa) {
-                        if (str.includes(chave)) { diaEncontrado = diasSemanaMapa[chave]; break; }
-                    }
-                    const horaMatch = str.match(/(\d{2}):(\d{2})/);
-
-                    if (diaEncontrado !== null && horaMatch) {
-                        const hrs = parseInt(horaMatch[1], 10);
-                        const mins = parseInt(horaMatch[2], 10);
-                        
-                        let dataProximaAula = new Date(agora);
-                        dataProximaAula.setHours(hrs, mins, 0, 0);
-                        let diasDiferenca = (diaEncontrado - agora.getDay() + 7) % 7;
-                        if (diasDiferenca === 0 && dataProximaAula < agora) diasDiferenca = 7;
-                        dataProximaAula.setDate(dataProximaAula.getDate() + diasDiferenca);
-
-                        const diferencaMilissegundos = dataProximaAula - agora;
-                        if (diferencaMilissegundos > 0 && diferencaMilissegundos <= 24 * 60 * 60 * 1000) {
-                            dispararAlerta24h = true;
-                        }
-                    }
-                }
-
-                if (dispararAlerta24h) {
-                    alertaBox.textContent = `Urgência Pedagógica 24h: A aula de ${alunoObj.nome} acontecerá em breve (${alunoObj.horario_fixo}) e a entrega '${tarefa.nome_tarefa}' necessita de triagem imediata!`;
-                    alertaBox.className = "p-4 rounded-2xl text-white font-montserrat font-black text-xs uppercase tracking-wide flex items-center gap-3 shadow-md border border-white/10 alerta-24h-critico";
-                    alertaBox.classList.remove('hidden');
-                }
-
-                const linkSeguro = validarUrlHttps(tarefa.link_drive);
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-alabaster/40 transition-colors";
-
-                tr.innerHTML = `
-                    <td class="p-4 font-bold text-deepBlue">${sanitize(alunoObj.nome)}</td>
-                    <td class="p-4 font-semibold text-darkSlate">${sanitize(tarefa.nome_tarefa)}</td>
-                    <td class="p-4 text-darkSlate/60 font-semibold">${sanitize(tarefa.data_entrega || 'Recente')}</td>
-                    <td class="p-4">
-                        ${linkSeguro 
-                            ? `<a href="${sanitize(linkSeguro)}" target="_blank" rel="noopener noreferrer" class="text-deepBlue hover:text-terracotta font-bold inline-flex items-center gap-1 bg-alabaster px-2.5 py-1 rounded-md border border-softSand">
-                                <i class="ph ph-google-drive-logo text-sm text-[#34A853]"></i> Abrir no Drive
-                               </a>`
-                            : `<span class="text-rose-600 text-[11px] font-bold">Link inválido bloqueado</span>`
-                        }
-                    </td>
-                    <td class="p-4 text-center">
-                        <button type="button" id="btn-corrigir-${sanitize(tarefa.id)}" class="bg-terracotta text-white text-[10px] font-black px-3 py-2 rounded-xl uppercase tracking-wider shadow-sm">Corrigir</button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-
-                document.getElementById(`btn-corrigir-${tarefa.id}`).addEventListener('click', () => {
-                    abrirModalFeedback(tarefa.id, alunoObj.nome, tarefa.nome_tarefa);
-                });
-            });
-        }
-
-        function abrirModalFeedback(tarefaId, nomeAluno, nomeTarefa) {
-            tarefaSelecionadaIdParaFeedback = tarefaId;
-            document.getElementById('titulo-modal-correcao').textContent = `Feedback: ${(nomeAluno || 'Aluno').toUpperCase()}`;
-            document.getElementById('subtitulo-modal-correcao').textContent = `Atividade: ${nomeTarefa || ''}`;
-            document.getElementById('modal-correcao-tarefa').classList.remove('hidden');
-        }
-
-        function fecharModalCorrecaoTarefa() { 
-            document.getElementById('modal-correcao-tarefa').classList.add('hidden'); 
-            document.getElementById('campo-feedback-pedagogico').value = "";
-        }
-
-        async function confirmarFeedbackTarefaSupabase() {
-            const fb = document.getElementById('campo-feedback-pedagogico').value.trim();
-            const btn = document.getElementById('btn-confirmar-feedback');
-            if(!fb || fb.length > 3000 || btn.disabled) return;
-
-            btn.disabled = true;
-            btn.textContent = "Salvando...";
-
-            try {
-                const { error } = await falaDb
-                    .from('respostas_tarefas')
-                    .update({ status: 'Corrigida', feedback_professor: fb, corrigido_em: new Date().toISOString() })
-                    .eq('id', tarefaSelecionadaIdParaFeedback);
-                
-                if (error) throw error;
-                mostrarToast("Correção concluída e enviada ao aluno!"); 
-                fecharModalCorrecaoTarefa(); 
-                await carregarFilaTarefasPendenteSupabase();
-            } catch (err) {
-                mostrarToast("Erro ao salvar feedback técnico.", "erro");
-            } finally {
-                btn.disabled = false;
-                btn.textContent = "Aprovar e Concluir";
-            }
-        }
-
-        // =========================================================================
-        // 7. POSTAR MATERIAIS (GOOGLE DRIVE UPLOAD)
-        // =========================================================================
-        function verificarEAcionarUpload() {
-            if (!googleAccessToken) {
-                mostrarToast("Conecte sua conta Google antes de carregar arquivos!", "aviso");
-                alternarAbaProfessor('visao-geral');
-                return;
-            }
-            document.getElementById('file-input-material').click();
-        }
-
-        function handleDropFileProfessor(e) {
-            e.preventDefault();
-            if (!googleAccessToken) { mostrarToast("Conecte seu Google Drive primeiro!", "aviso"); return; }
-            if (e.dataTransfer.files && e.dataTransfer.files.length) {
-                document.getElementById('file-input-material').files = e.dataTransfer.files;
-                gerenciarSelecaoArquivoProfessor(document.getElementById('file-input-material'));
-            }
-        }
-
-        async function gerenciarSelecaoArquivoProfessor(input) {
-            const file = input.files[0]; 
-            if (!file || !googleAccessToken) return;
-
-            const extensoesPermitidas = /(\.pdf|\.mp3|\.mp4)$/i;
-            if (!extensoesPermitidas.exec(file.name)) {
-                mostrarToast("Extensão inválida. Suporta apenas PDF, MP3 ou MP4.", "erro");
-                input.value = "";
-                return;
-            }
-
-            if (file.size > 50 * 1024 * 1024) {
-                mostrarToast("O arquivo excede o limite máximo de 50MB.", "erro");
-                input.value = "";
-                return;
-            }
-
-            const label = document.getElementById('txt-dropzone-professor');
-            label.textContent = `Enviando artefato: ${file.name.toUpperCase()}...`;
-
-            const metadata = { name: file.name, parents: [GOOGLE_FOLDER_ID] };
-            const formData = new FormData();
-            formData.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-            formData.append("file", file);
-
-            try {
-                const uploadResponse = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink", {
-                    method: "POST",
-                    headers: { "Authorization": `Bearer ${googleAccessToken}` },
-                    body: formData
-                });
-                if (!uploadResponse.ok) throw new Error();
-                const uploadedFile = await uploadResponse.json();
-                
-                await fetch(`https://www.googleapis.com/drive/v3/files/${uploadedFile.id}/permissions`, {
-                    method: "POST",
-                    headers: { "Authorization": `Bearer ${googleAccessToken}`, "Content-Type": "application/json" },
-                    body: JSON.stringify({ role: "reader", type: "anyone" })
-                });
-
-                urlPublicaGeradaNoDrive = `https://drive.google.com/file/d/${uploadedFile.id}/preview`;
-                
-                label.innerHTML = `<span class="text-emerald-700 font-bold">VINCULADO EM PREVIEW:</span> ${sanitize(file.name)}`;
-                mostrarToast("Upload concluído no Google Drive!");
-            } catch (err) {
-                label.textContent = "Falha no upload direto. Tente reconectar sua conta Google.";
-                sessionStorage.removeItem('google_oauth_token');
-                googleAccessToken = null;
-                atualizarStatusVisualOAuth();
-                mostrarToast("Sessão do Google Drive expirada. Reconecte.", "erro");
-            }
-        }
-
-        function mudarTipoAnexo(tipo) {
-            const tabArquivo = document.getElementById('tab-upload-arquivo');
-            const tabLink = document.getElementById('tab-colar-link');
-            const wrapperDropzone = document.getElementById('wrapper-dropzone');
-            const wrapperLinkInput = document.getElementById('wrapper-link-input');
-
-            if (tipo === 'arquivo') {
-                tabArquivo.className = "text-terracotta border-b-2 border-terracotta pb-0.5 px-1 transition-all";
-                tabLink.className = "text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1 transition-all";
-                wrapperDropzone.classList.remove('hidden');
-                wrapperLinkInput.classList.add('hidden');
-            } else {
-                tabLink.className = "text-terracotta border-b-2 border-terracotta pb-0.5 px-1 transition-all";
-                tabArquivo.className = "text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1 transition-all";
-                wrapperLinkInput.classList.remove('hidden');
-                wrapperDropzone.classList.add('hidden');
-            }
-        }
-
-        function validarLinkDigitado(input) {
-            urlPublicaGeradaNoDrive = input.value.trim();
-        }
-
-        async function publicarMaterialNoFeed(event) {
-            event.preventDefault();
-            const btn = document.getElementById('btn-publicar-material');
-            if (btn.disabled) return;
-
-            const alunoId = document.getElementById('select-aluno-material').value;
-            const tema = limparTextoLinhaUnica(document.getElementById('tema-aula-material').value).slice(0, 200);
-            const formato = document.querySelector('input[name="formato-material"]:checked')?.value || "";
-
-            if (!alunoId || !tema || !urlPublicaGeradaNoDrive || !FORMATOS_PERMITIDOS.includes(formato)) {
-                mostrarToast("Preencha todos os campos obrigatórios antes de publicar.", "aviso");
-                return;
-            }
-
-            let linkFinalParaOAlvo = urlPublicaGeradaNoDrive;
-            if (linkFinalParaOAlvo.includes("drive.google.com") && !linkFinalParaOAlvo.includes("/preview")) {
-                const regexId = /\/file\/d\/([a-zA-Z0-9-_]+)/;
-                const correspondencia = linkFinalParaOAlvo.match(regexId);
-                if (correspondencia && correspondencia[1]) {
-                    linkFinalParaOAlvo = `https://drive.google.com/file/d/${correspondencia[1]}/preview`;
-                }
-            }
-
-            const linkValidado = validarUrlHttps(linkFinalParaOAlvo);
-            if (!linkValidado) {
-                mostrarToast("Apenas links válidos iniciados com https:// são permitidos.", "erro");
-                return;
-            }
-
-            btn.disabled = true;
-            btn.textContent = "Publicando...";
-
-            try {
-                const { error } = await falaDb.from('materiais').insert([{
-                    aluno_id: alunoId,
-                    tema: tema,
-                    formato: formato,
-                    link_url: linkValidado,
-                    data: new Date().toLocaleDateString('pt-BR')
-                }]);
-                if (error) throw error;
-                mostrarToast("Material publicado na Linha do Tempo do aluno!");
-                event.target.reset();
-                document.getElementById('txt-dropzone-professor').textContent = "Arraste o arquivo ou clique para carregar";
-                urlPublicaGeradaNoDrive = null;
-            } catch (err) { 
-                mostrarToast("Erro ao registrar publicação.", "erro"); 
-            } finally {
-                btn.disabled = false;
-                btn.textContent = "Publicar no Feed do Aluno";
-            }
-        }
-
-        // =========================================================================
-        // NAVEGAÇÃO ENTRE ABAS
-        // =========================================================================
-        function alternarAbaProfessor(abaAlvo) {
-            const abas = ['visao-geral', 'agenda', 'gestao-alunos', 'financeiro', 'laboratorio', 'postar-materiais', 'caixa-entrada'];
-            
-            abas.forEach(aba => {
-                const el = document.getElementById('aba-' + aba);
-                if(el) el.classList.add('hidden');
-                const btn = document.getElementById('btn-prof-' + aba);
-                if(btn) {
-                    const baseClass = aba === 'caixa-entrada' 
-                        ? "w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group"
-                        : "w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group";
-                    btn.className = baseClass;
-
-                    const icone = btn.querySelector('.nav-icon');
-                    if (icone) {
-                        icone.classList.remove('text-terracotta');
-                        icone.classList.add('text-slate-400', 'group-hover:text-white');
-                    }
-                }
-            });
-
-            const target = document.getElementById('aba-' + abaAlvo);
-            if (target) {
-                target.className = abaAlvo === 'caixa-entrada' ? "flex flex-col flex-1 h-full space-y-4" : "space-y-6";
-            }
-            
-            const btnAct = document.getElementById('btn-prof-' + abaAlvo);
-            if(btnAct) {
-                const activeClass = abaAlvo === 'caixa-entrada'
-                    ? "w-full flex items-center justify-between bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group"
-                    : "w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group";
-                btnAct.className = activeClass;
-
-                const iconeAct = btnAct.querySelector('.nav-icon');
-                if (iconeAct) {
-                    iconeAct.classList.remove('text-slate-400', 'group-hover:text-white');
-                    iconeAct.classList.add('text-terracotta');
-                }
-            }
-        }
-    </script>
+    <!-- MODAL 4: VISUALIZADOR ISOLADO DE AULA HTML (PREVIEW SEGURO) -->
+    <div id="modal-preview-html" class="hidden fixed inset-0 bg-deepBlue/90 backdrop-blur-xs flex flex-col z-[1000]">
+        <div class="bg-deepBlue border-b border-softSand/15 px-5 py-3 flex items-center justify-between text-alabaster shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="bg-terracotta text-white text-[10px] font-montserrat font-black px-2.5 py-1 rounded-lg uppercase shrink-0">Preview Isolado</span>
+                <h3 id="titulo-preview-html" class="font-montserrat text-xs sm:text-sm font-black uppercase tracking-wide truncate">Material da Aula</h3>
+            </div>
+            <button type="button" id="btn-fechar-preview-html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+                <i class="ph ph-x-bold"></i> Fechar Visualizador
+            </button>
+        </div>
+        <iframe id="iframe-preview-html" sandbox="allow-scripts" referrerpolicy="no-referrer" class="w-full flex-1 bg-white border-0" title="Visualizador seguro de aula HTML"></iframe>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <script src="js/professor.js"></script>
 </body>
 </html>

@@ -1,0 +1,1479 @@
+/**
+ * Painel Docente — Método FALA
+ * Lógica completa desacoplada, sem handlers inline dinâmicos e integrada ao Supabase blindado.
+ */
+(function () {
+    "use strict";
+
+    const falaDb = FalaCore.criarClienteSupabase();
+    const esc = FalaCore.escapeHtml;
+
+    let idProfessorLogado = null;
+    let cacheAlunos = []; // perfis + gestao_alunos combinados
+    let cacheConvitesPendentes = [];
+    let cacheEntregasPendentes = [];
+    let cacheMateriais = [];
+
+    let idAlunoAtivoChat = null;
+    let entregaSelecionadaModal = null;
+    let alunoSelecionadoDiario = null;
+
+    let modoEntradaHtml = "arquivo"; // 'arquivo' | 'codigo'
+    let conteudoHtmlArquivoCarregado = "";
+
+    // =========================================================================
+    // INICIALIZAÇÃO E AUTENTICAÇÃO DOCENTE
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", async () => {
+        configurarEventosEstaticos();
+
+        const elData = document.getElementById("data-hoje-header");
+        if (elData) {
+            elData.textContent = new Date().toLocaleDateString("pt-BR", {
+                weekday: "long",
+                day: "2-digit",
+                month: "long"
+            });
+        }
+
+        const inputDataAula = document.getElementById("data-aula-material");
+        if (inputDataAula) {
+            inputDataAula.value = new Date().toISOString().slice(0, 10);
+        }
+
+        try {
+            const { data: { session }, error: sessionError } = await falaDb.auth.getSession();
+            if (sessionError || !session?.user) {
+                window.location.replace("index.html");
+                return;
+            }
+
+            const { data: perfil, error: perfilError } = await falaDb
+                .from("perfis")
+                .select("id, tipo_usuario, nome, avatar_url, status")
+                .eq("id", session.user.id)
+                .maybeSingle();
+
+            if (perfilError || !perfil || perfil.tipo_usuario !== "professor" || perfil.status !== "ativo") {
+                window.location.replace("aluno.html");
+                return;
+            }
+
+            idProfessorLogado = session.user.id;
+            document.getElementById("app-body").classList.remove("hidden");
+
+            const nomeBase = FalaCore.limparTextoLinhaUnica(
+                perfil.nome || session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Docente",
+                60
+            );
+            const primeiroNome = nomeBase.split(" ")[0] || "Docente";
+            document.getElementById("prof-header-nome").textContent = primeiroNome;
+            document.getElementById("prof-avatar-fallback").textContent = primeiroNome.charAt(0).toUpperCase();
+
+            const avatarSeguro = FalaCore.validarUrlAvatar(perfil.avatar_url || session.user.user_metadata?.avatar_url);
+            if (avatarSeguro) {
+                const img = document.getElementById("prof-header-avatar");
+                img.src = avatarSeguro;
+                img.classList.remove("hidden");
+                document.getElementById("prof-avatar-fallback").classList.add("hidden");
+            }
+
+            await recarregarDadosPainel();
+            inicializarCanaisRealtime();
+        } catch {
+            window.location.replace("index.html");
+        }
+    });
+
+    function configurarEventosEstaticos() {
+        // Menu mobile
+        document.getElementById("btn-mobile-menu")?.addEventListener("click", () => {
+            document.getElementById("sidebar-professor")?.classList.toggle("hidden");
+            document.getElementById("sidebar-professor")?.classList.toggle("flex");
+        });
+
+        // Navegação entre abas
+        document.querySelectorAll(".nav-btn-prof").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                alternarAbaProfessor(btn.dataset.aba);
+                if (window.innerWidth < 1024) {
+                    document.getElementById("sidebar-professor")?.classList.add("hidden");
+                    document.getElementById("sidebar-professor")?.classList.remove("flex");
+                }
+            });
+        });
+
+        document.getElementById("btn-atalho-agenda")?.addEventListener("click", () => alternarAbaProfessor("agenda"));
+        document.getElementById("btn-sininho-ir-lab")?.addEventListener("click", () => alternarAbaProfessor("laboratorio"));
+
+        // Logout
+        document.getElementById("btn-logout-professor")?.addEventListener("click", async () => {
+            await falaDb.auth.signOut();
+            window.location.replace("index.html");
+        });
+
+        // Modal de Novo Convite
+        const abrirConvite = () => {
+            alternarAbaProfessor("gestao-alunos");
+            document.getElementById("modal-novo-convite").classList.remove("hidden");
+        };
+        document.getElementById("btn-header-novo-convite")?.addEventListener("click", abrirConvite);
+        document.getElementById("btn-abrir-modal-convite")?.addEventListener("click", abrirConvite);
+        document.getElementById("btn-fechar-modal-convite")?.addEventListener("click", fecharModalConvite);
+        document.getElementById("btn-cancelar-convite")?.addEventListener("click", fecharModalConvite);
+        document.getElementById("form-novo-convite")?.addEventListener("submit", salvarNovoConvite);
+
+        // Filtro de alunos
+        document.getElementById("filtro-busca-aluno")?.addEventListener("input", filtrarCardsAlunos);
+
+        // Modal Diário
+        document.getElementById("btn-fechar-modal-diario")?.addEventListener("click", fecharModalDiario);
+        document.getElementById("btn-salvar-notas-diario")?.addEventListener("click", salvarNotasPedagogicasDiario);
+        document.getElementById("btn-presenca-sim")?.addEventListener("click", () => registrarPresencaRapida(true));
+        document.getElementById("btn-presenca-falta")?.addEventListener("click", () => registrarPresencaRapida(false));
+
+        // Aulas HTML (Upload / Código / Preview / Publicação)
+        document.getElementById("tab-modo-arquivo")?.addEventListener("click", () => alternarModoHtml("arquivo"));
+        document.getElementById("tab-modo-codigo")?.addEventListener("click", () => alternarModoHtml("codigo"));
+
+        const boxUpload = document.getElementById("box-upload-html");
+        const inputHtml = document.getElementById("file-input-html");
+        boxUpload?.addEventListener("click", () => inputHtml?.click());
+        boxUpload?.addEventListener("dragover", (e) => e.preventDefault());
+        boxUpload?.addEventListener("drop", (e) => {
+            e.preventDefault();
+            if (e.dataTransfer?.files?.length) {
+                lerArquivoHtmlSelecionado(e.dataTransfer.files[0]);
+            }
+        });
+        inputHtml?.addEventListener("change", () => {
+            if (inputHtml.files?.length) lerArquivoHtmlSelecionado(inputHtml.files[0]);
+        });
+
+        document.getElementById("select-aluno-material")?.addEventListener("change", sugerirProximoNumeroAula);
+        document.getElementById("filtro-materiais-aluno")?.addEventListener("change", renderHistoricoMateriaisPublicados);
+        document.getElementById("btn-preview-html")?.addEventListener("click", abrirPreviewFormularioAtual);
+        document.getElementById("form-publicar-material")?.addEventListener("submit", publicarAulaHtml);
+        document.getElementById("btn-fechar-preview-html")?.addEventListener("click", fecharPreviewHtml);
+
+        // Laboratório de Fala
+        document.getElementById("btn-toggle-nova-tarefa")?.addEventListener("click", () => {
+            document.getElementById("form-nova-tarefa")?.classList.toggle("hidden");
+        });
+        document.getElementById("btn-cancelar-nova-tarefa")?.addEventListener("click", () => {
+            document.getElementById("form-nova-tarefa")?.classList.add("hidden");
+        });
+        document.getElementById("form-nova-tarefa")?.addEventListener("submit", criarNovaTarefaFala);
+        document.getElementById("btn-fechar-modal-correcao")?.addEventListener("click", fecharModalCorrecao);
+        document.getElementById("btn-confirmar-feedback")?.addEventListener("click", confirmarFeedbackEntrega);
+
+        // Chat Realtime
+        document.getElementById("form-envio-chat-docente")?.addEventListener("submit", enviarMensagemDocente);
+    }
+
+    // =========================================================================
+    // CARREGAMENTO CENTRAL DE DADOS
+    // =========================================================================
+    async function recarregarDadosPainel() {
+        await Promise.all([
+            carregarAlunosEConvites(),
+            carregarEntregasPendentes(),
+            carregarMateriaisPublicados()
+        ]);
+    }
+
+    async function carregarAlunosEConvites() {
+        const [perfisRes, gestaoRes, convitesRes] = await Promise.all([
+            falaDb.from("perfis").select("*").eq("tipo_usuario", "aluno").order("nome", { ascending: true }),
+            falaDb.from("gestao_alunos").select("*"),
+            falaDb.from("convites").select("*").eq("papel", "aluno").order("criado_em", { ascending: false })
+        ]);
+
+        const perfis = perfisRes.data || [];
+        const mapaGestao = new Map((gestaoRes.data || []).map((g) => [g.aluno_id, g]));
+        const emailsComPerfil = new Set(perfis.map((p) => (p.email || "").toLowerCase()));
+
+        cacheAlunos = perfis.map((p) => {
+            const g = mapaGestao.get(p.id) || {};
+            return {
+                ...p,
+                valor_mensalidade: Number(g.valor_mensalidade) || 0,
+                dia_vencimento: Number(g.dia_vencimento) || 10,
+                status_financeiro: g.status_financeiro || "Pendente",
+                faltas_seguidas: Number(g.faltas_seguidas) || 0,
+                notas_pedagogicas: g.notas_pedagogicas || ""
+            };
+        });
+
+        cacheConvitesPendentes = (convitesRes.data || []).filter(
+            (c) => !c.usado_em && !emailsComPerfil.has((c.email || "").toLowerCase())
+        );
+
+        const ativos = cacheAlunos.filter((a) => a.status !== "inativo");
+        document.getElementById("card-ativos-total").textContent = String(ativos.length).padStart(2, "0");
+
+        renderVisaoGeralHoje(ativos);
+        renderAgendaSemanal(ativos);
+        renderConvitesPendentes();
+        renderGridGestaoAlunos(cacheAlunos);
+        renderFinanceiroAlunos(cacheAlunos);
+        popularDropdownsAlunos(ativos);
+        popularListaLateralChat(cacheAlunos);
+    }
+
+    // =========================================================================
+    // 1. VISÃO GERAL & AGENDA SEMANAL (SUPORTE A MÚLTIPLOS DIAS)
+    // =========================================================================
+    function renderVisaoGeralHoje(alunosAtivos) {
+        const containerHoje = document.getElementById("lista-aulas-hoje");
+        const containerRadar = document.getElementById("lista-alertas-radar");
+        const kpiHoje = document.getElementById("card-aulas-hoje-total");
+
+        const diaAtual = new Date().getDay();
+        const alunosHoje = alunosAtivos.filter((a) => FalaCore.extrairDiasSemana(a.horario_fixo).includes(diaAtual));
+        kpiHoje.textContent = String(alunosHoje.length).padStart(2, "0");
+
+        containerHoje.innerHTML = "";
+        if (alunosHoje.length === 0) {
+            const msg = diaAtual === 0 || diaAtual === 6
+                ? "Fim de semana livre! Nenhuma aula agendada."
+                : "Nenhuma aula fixa programada para hoje.";
+            containerHoje.innerHTML = `<p class="text-xs text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">${esc(msg)}</p>`;
+        } else {
+            alunosHoje.forEach((a) => {
+                const linkSala = FalaCore.validarUrlHttps(a.link_aula, 500);
+                const div = document.createElement("div");
+                div.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-alabaster/50 border border-softSand hover:border-terracotta/50 transition-all";
+                div.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="bg-deepBlue text-white font-montserrat font-black text-[10px] px-2.5 py-1.5 rounded-lg">${esc(a.nivel_cefr || "A1")}</span>
+                        <div>
+                            <p class="text-xs font-black text-deepBlue uppercase">${esc(a.nome || a.email)}</p>
+                            <p class="text-[11px] font-semibold text-terracotta">${esc(a.horario_fixo || "")}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" data-diario-id="${esc(a.id)}" class="btn-abrir-diario bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[10px] font-bold px-3 py-2 rounded-xl uppercase tracking-wider">Diário</button>
+                        ${linkSala
+                            ? `<a href="${esc(linkSala)}" target="_blank" rel="noopener noreferrer" class="bg-terracotta hover:bg-[#c44e2d] text-white text-[10px] font-black px-3.5 py-2 rounded-xl uppercase tracking-wider flex items-center gap-1.5"><i class="ph ph-video-camera-bold"></i> Entrar na Sala</a>`
+                            : `<span class="text-[10px] text-darkSlate/40 font-semibold px-2">Sem link</span>`
+                        }
+                    </div>
+                `;
+                div.querySelector(".btn-abrir-diario")?.addEventListener("click", () => abrirModalDiario(a.id));
+                containerHoje.appendChild(div);
+            });
+        }
+
+        const alertas = [];
+        alunosAtivos.forEach((a) => {
+            const nome = a.nome || a.email;
+            if (!a.cadastro_concluido) {
+                alertas.push({ tipo: "amber", texto: `${nome} ainda não preencheu o diagnóstico inicial.` });
+            }
+            if ((a.faltas_seguidas || 0) >= 2) {
+                alertas.push({ tipo: "rose", texto: `${nome} acumula ${a.faltas_seguidas} faltas seguidas.` });
+            }
+            const concluidas = Number(a.aulas_concluidas) || 0;
+            const total = Number(a.total_aulas_contrato) || 24;
+            if (total - concluidas <= 2 && total > 0) {
+                alertas.push({ tipo: "amber", texto: `Pacote de ${nome} próximo do fim (${concluidas}/${total}).` });
+            }
+            if (a.status_financeiro === "Atrasado") {
+                alertas.push({ tipo: "rose", texto: `Mensalidade em atraso: ${nome}.` });
+            }
+        });
+
+        containerRadar.innerHTML = "";
+        if (alertas.length === 0) {
+            containerRadar.innerHTML = `<p class="text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">Tudo em ordem com seus alunos!</p>`;
+        } else {
+            alertas.slice(0, 6).forEach((al) => {
+                const cor = al.tipo === "rose" ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-amber-50 border-amber-200 text-amber-800";
+                const item = document.createElement("div");
+                item.className = `p-3 rounded-xl border ${cor} font-semibold leading-snug`;
+                item.textContent = al.texto;
+                containerRadar.appendChild(item);
+            });
+        }
+    }
+
+    function renderAgendaSemanal(alunosAtivos) {
+        const grid = document.getElementById("grid-agenda-semanal");
+        if (!grid) return;
+        grid.innerHTML = "";
+
+        const dias = [
+            { num: 1, nome: "Segunda-feira" },
+            { num: 2, nome: "Terça-feira" },
+            { num: 3, nome: "Quarta-feira" },
+            { num: 4, nome: "Quinta-feira" },
+            { num: 5, nome: "Sexta-feira" }
+        ];
+        const hojeNum = new Date().getDay();
+
+        dias.forEach((dia) => {
+            const alunosDoDia = alunosAtivos.filter((a) => FalaCore.extrairDiasSemana(a.horario_fixo).includes(dia.num));
+            const ehHoje = dia.num === hojeNum;
+
+            const col = document.createElement("div");
+            col.className = `bg-white rounded-3xl border ${ehHoje ? "border-terracotta ring-1 ring-terracotta/30" : "border-softSand"} p-4 flex flex-col space-y-3 shadow-xs min-h-[320px]`;
+
+            const header = document.createElement("div");
+            header.className = "border-b border-softSand pb-2.5 flex items-center justify-between";
+            header.innerHTML = `
+                <span class="font-montserrat text-xs font-black uppercase ${ehHoje ? "text-terracotta" : "text-deepBlue"}">${esc(dia.nome)}</span>
+                ${ehHoje ? '<span class="text-[8px] font-black bg-terracotta text-white px-1.5 py-0.5 rounded uppercase">Hoje</span>' : ""}
+            `;
+            col.appendChild(header);
+
+            const body = document.createElement("div");
+            body.className = "flex-1 flex flex-col space-y-2.5";
+
+            if (alunosDoDia.length === 0) {
+                body.innerHTML = `<div class="flex-1 flex items-center justify-center text-center p-4"><span class="text-[11px] text-darkSlate/35 font-medium">Horário livre</span></div>`;
+            } else {
+                alunosDoDia.forEach((a) => {
+                    const horaMatch = (a.horario_fixo || "").match(/(\d{1,2}:\d{2})/);
+                    const horaTexto = horaMatch ? horaMatch[1] : a.horario_fixo;
+                    const linkSala = FalaCore.validarUrlHttps(a.link_aula, 500);
+
+                    const card = document.createElement("div");
+                    card.className = "bg-alabaster border border-softSand rounded-2xl p-3 space-y-2";
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-black text-terracotta bg-terracotta/10 px-2 py-0.5 rounded">${esc(horaTexto)}</span>
+                            <span class="text-[9px] font-black text-deepBlue bg-white px-1.5 py-0.5 rounded border border-softSand">${esc(a.nivel_cefr || "A1")}</span>
+                        </div>
+                        <p class="text-xs font-bold text-deepBlue uppercase truncate">${esc(a.nome || a.email)}</p>
+                        <div class="flex items-center gap-1.5 pt-1">
+                            <button type="button" class="btn-card-diario flex-1 bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[9px] font-bold py-1.5 rounded-lg uppercase">Diário</button>
+                            ${linkSala ? `<a href="${esc(linkSala)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-deepBlue text-white text-[9px] font-bold py-1.5 rounded-lg uppercase text-center">Sala</a>` : ""}
+                        </div>
+                    `;
+                    card.querySelector(".btn-card-diario")?.addEventListener("click", () => abrirModalDiario(a.id));
+                    body.appendChild(card);
+                });
+            }
+
+            col.appendChild(body);
+            grid.appendChild(col);
+        });
+    }
+
+    // =========================================================================
+    // 2. CONVITES AUTORIZADOS E GESTÃO DE ALUNOS
+    // =========================================================================
+    function fecharModalConvite() {
+        document.getElementById("modal-novo-convite")?.classList.add("hidden");
+    }
+
+    function gerarTextoConviteWhatsApp(email, nome) {
+        const urlPortal = new URL("index.html", window.location.href).href;
+        const saudacao = nome ? `Olá, ${nome}!` : "Olá!";
+        return `${saudacao} Seu acesso individual ao Portal Método FALA já está liberado para o e-mail ${email}. Acesse pelo link e clique em Entrar com Google: ${urlPortal}`;
+    }
+
+    async function copiarTextoAreaTransferencia(texto) {
+        try {
+            await navigator.clipboard.writeText(texto);
+            FalaCore.mostrarToast("Mensagem de convite copiada para o WhatsApp!");
+        } catch {
+            FalaCore.mostrarToast("Convite salvo! Envie o link do portal ao aluno.", "aviso");
+        }
+    }
+
+    async function salvarNovoConvite(event) {
+        event.preventDefault();
+        const btn = document.getElementById("btn-salvar-convite");
+        if (btn.disabled) return;
+
+        const email = FalaCore.validarEmail(document.getElementById("convite-email").value);
+        const nome = FalaCore.limparTextoLinhaUnica(document.getElementById("convite-nome").value, 100) || null;
+        const nivel = document.getElementById("convite-nivel").value;
+        const horario = FalaCore.limparTextoLinhaUnica(document.getElementById("convite-horario").value, 100) || null;
+        const linkRaw = document.getElementById("convite-link").value.trim();
+        const link = linkRaw ? FalaCore.validarUrlHttps(linkRaw, 500) : null;
+        const totalAulas = Math.max(1, parseInt(document.getElementById("convite-total-aulas").value, 10) || 24);
+        const valor = Math.max(0, parseFloat(document.getElementById("convite-mensalidade").value) || 0);
+        const vencimento = Math.min(31, Math.max(1, parseInt(document.getElementById("convite-vencimento").value, 10) || 10));
+
+        if (!email) {
+            FalaCore.mostrarToast("Informe um endereço de e-mail válido.", "aviso");
+            return;
+        }
+        if (linkRaw && !link) {
+            FalaCore.mostrarToast("O link da sala deve começar com https://", "erro");
+            return;
+        }
+
+        btn.disabled = true;
+        try {
+            const { error } = await falaDb.from("convites").upsert([{
+                email,
+                papel: "aluno",
+                modalidade: "individual",
+                nome_sugerido: nome,
+                nivel_cefr: FalaCore.NIVEIS_CEFR.includes(nivel) ? nivel : "A1",
+                horario_fixo: horario,
+                link_aula: link,
+                total_aulas_contrato: totalAulas,
+                valor_mensalidade: valor,
+                dia_vencimento: vencimento,
+                usado_em: null
+            }], { onConflict: "email" });
+
+            if (error) throw error;
+
+            await copiarTextoAreaTransferencia(gerarTextoConviteWhatsApp(email, nome));
+            event.target.reset();
+            fecharModalConvite();
+            await carregarAlunosEConvites();
+        } catch {
+            FalaCore.mostrarToast("Não foi possível registrar o convite.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function renderConvitesPendentes() {
+        const secao = document.getElementById("secao-convites-pendentes");
+        const lista = document.getElementById("lista-convites-pendentes");
+        const badge = document.getElementById("contador-convites-pendentes");
+        if (!secao || !lista) return;
+
+        if (cacheConvitesPendentes.length === 0) {
+            secao.classList.add("hidden");
+            return;
+        }
+
+        secao.classList.remove("hidden");
+        badge.textContent = String(cacheConvitesPendentes.length);
+        lista.innerHTML = "";
+
+        cacheConvitesPendentes.forEach((conv) => {
+            const item = document.createElement("div");
+            item.className = "bg-alabaster/70 border border-softSand rounded-2xl p-3.5 flex items-center justify-between gap-2";
+            item.innerHTML = `
+                <div class="min-w-0">
+                    <p class="text-xs font-bold text-deepBlue truncate">${esc(conv.nome_sugerido || "Novo Aluno")}</p>
+                    <p class="text-[11px] text-darkSlate/60 truncate">${esc(conv.email)}</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" class="btn-copiar-conv bg-white hover:bg-softSand/50 text-deepBlue border border-softSand p-2 rounded-xl" title="Copiar convite WhatsApp">
+                        <i class="ph ph-copy-bold text-sm"></i>
+                    </button>
+                    <button type="button" class="btn-remover-conv bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 p-2 rounded-xl" title="Revogar convite">
+                        <i class="ph ph-trash-bold text-sm"></i>
+                    </button>
+                </div>
+            `;
+            item.querySelector(".btn-copiar-conv")?.addEventListener("click", () => {
+                copiarTextoAreaTransferencia(gerarTextoConviteWhatsApp(conv.email, conv.nome_sugerido));
+            });
+            item.querySelector(".btn-remover-conv")?.addEventListener("click", async () => {
+                const { error } = await falaDb.from("convites").delete().eq("email", conv.email);
+                if (!error) {
+                    FalaCore.mostrarToast("Convite removido.");
+                    await carregarAlunosEConvites();
+                }
+            });
+            lista.appendChild(item);
+        });
+    }
+
+    function filtrarCardsAlunos() {
+        const termo = (document.getElementById("filtro-busca-aluno")?.value || "").toLowerCase().trim();
+        if (!termo) {
+            renderGridGestaoAlunos(cacheAlunos);
+            return;
+        }
+        const filtrados = cacheAlunos.filter((a) =>
+            (a.nome || "").toLowerCase().includes(termo) ||
+            (a.email || "").toLowerCase().includes(termo)
+        );
+        renderGridGestaoAlunos(filtrados);
+    }
+
+    function renderGridGestaoAlunos(listaAlunos) {
+        const container = document.getElementById("grid-alunos-supabase");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (listaAlunos.length === 0) {
+            container.innerHTML = `
+                <div class="col-span-full bg-white border border-softSand rounded-3xl p-10 text-center space-y-2">
+                    <p class="font-montserrat text-sm font-black text-deepBlue uppercase">Nenhum aluno ativo ainda</p>
+                    <p class="text-xs text-darkSlate/60">Clique em "Autorizar Novo Aluno" para liberar o primeiro acesso por e-mail Google.</p>
+                </div>
+            `;
+            return;
+        }
+
+        listaAlunos.forEach((aluno) => {
+            const id = aluno.id;
+            const card = document.createElement("div");
+            let cardClass = "bg-white border border-softSand rounded-3xl p-5 space-y-4 shadow-xs";
+
+            let badgeHTML = `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">Ativo</span>`;
+            if (aluno.status === "inativo") {
+                badgeHTML = `<span class="bg-slate-200 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">Inativo</span>`;
+            } else if (!aluno.cadastro_concluido) {
+                badgeHTML = `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">1º Acesso Pendente</span>`;
+            } else if ((aluno.faltas_seguidas || 0) >= 2) {
+                cardClass += " alerta-evasao-pulse";
+                badgeHTML = `<span class="bg-rose-100 text-rose-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase">${aluno.faltas_seguidas} Faltas</span>`;
+            }
+            card.className = cardClass;
+
+            const nivelAtual = aluno.nivel_cefr || "A1";
+            const optionsNivel = FalaCore.NIVEIS_CEFR
+                .map((nv) => `<option value="${esc(nv)}" ${nv === nivelAtual ? "selected" : ""}>Nível ${esc(nv)}</option>`)
+                .join("");
+
+            const statusAtual = aluno.status || "ativo";
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 border-b border-softSand pb-3">
+                    <div class="flex flex-col min-w-0">
+                        <h3 class="font-montserrat text-sm font-black text-deepBlue uppercase tracking-wide leading-tight truncate">${esc(aluno.nome || "Aguardando Cadastro")}</h3>
+                        <span class="text-[10px] text-darkSlate/55 truncate">${esc(aluno.email)}</span>
+                        ${aluno.whatsapp ? `<span class="text-[10px] font-semibold text-terracotta mt-0.5">${esc(aluno.whatsapp)}</span>` : ""}
+                    </div>
+                    <div class="shrink-0">${badgeHTML}</div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Nível CEFR</label>
+                        <select data-campo="nivel" class="w-full text-xs font-bold bg-alabaster border border-softSand rounded-xl px-2.5 py-2 text-deepBlue focus:outline-none">
+                            ${optionsNivel}
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Acesso</label>
+                        <select data-campo="status" class="w-full text-xs font-bold bg-alabaster border border-softSand rounded-xl px-2.5 py-2 text-deepBlue focus:outline-none">
+                            <option value="ativo" ${statusAtual === "ativo" ? "selected" : ""}>Ativo</option>
+                            <option value="pausado" ${statusAtual === "pausado" ? "selected" : ""}>Pausado</option>
+                            <option value="inativo" ${statusAtual === "inativo" ? "selected" : ""}>Bloqueado</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-[9px] font-bold uppercase block text-terracotta"><i class="ph ph-clock-bold"></i> Horário Fixo</label>
+                    <input type="text" data-campo="horario" maxlength="100" value="${esc(aluno.horario_fixo || "")}" placeholder="Ex: Terça e Quinta 19:30" class="w-full text-xs font-semibold bg-alabaster border border-softSand rounded-xl px-3 py-2 text-deepBlue focus:outline-none focus:border-terracotta">
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Link Permanente da Sala</label>
+                    <input type="url" data-campo="link" maxlength="500" value="${esc(aluno.link_aula || "")}" placeholder="https://meet.google.com/..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Aulas Concluídas</label>
+                        <input type="number" min="0" data-campo="concluidas" value="${Number(aluno.aulas_concluidas) || 0}" class="w-full text-center text-xs border border-softSand rounded-xl py-2 font-bold text-deepBlue bg-alabaster">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Total do Pacote</label>
+                        <input type="number" min="1" data-campo="total" value="${Number(aluno.total_aulas_contrato) || 24}" class="w-full text-center text-xs bg-alabaster border border-softSand rounded-xl py-2 font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" class="btn-prontuario bg-alabaster hover:bg-softSand/50 text-deepBlue border border-softSand text-[10px] py-2.5 rounded-xl font-bold uppercase flex items-center justify-center gap-1">
+                        <i class="ph ph-notebook-bold text-terracotta"></i> Prontuário
+                    </button>
+                    <button type="button" class="btn-salvar-ficha bg-deepBlue hover:bg-darkSlate text-white text-[10px] py-2.5 rounded-xl font-bold uppercase flex items-center justify-center gap-1 shadow-sm">
+                        <i class="ph ph-floppy-disk-bold text-terracotta"></i> Salvar
+                    </button>
+                </div>
+            `;
+
+            card.querySelector(".btn-prontuario")?.addEventListener("click", () => abrirModalDiario(id));
+            card.querySelector(".btn-salvar-ficha")?.addEventListener("click", (ev) => salvarFichaAluno(id, card, ev.currentTarget));
+            container.appendChild(card);
+        });
+    }
+
+    async function salvarFichaAluno(id, cardEl, btn) {
+        if (btn.disabled) return;
+
+        const nivel = cardEl.querySelector('[data-campo="nivel"]').value;
+        const status = cardEl.querySelector('[data-campo="status"]').value;
+        const horario = FalaCore.limparTextoLinhaUnica(cardEl.querySelector('[data-campo="horario"]').value, 100) || null;
+        const linkRaw = cardEl.querySelector('[data-campo="link"]').value.trim();
+        const link = linkRaw ? FalaCore.validarUrlHttps(linkRaw, 500) : null;
+        const concluidas = Math.max(0, parseInt(cardEl.querySelector('[data-campo="concluidas"]').value, 10) || 0);
+        const total = Math.max(1, parseInt(cardEl.querySelector('[data-campo="total"]').value, 10) || 24);
+
+        if (linkRaw && !link) {
+            FalaCore.mostrarToast("O link da sala deve começar com https://", "erro");
+            return;
+        }
+
+        btn.disabled = true;
+        try {
+            const { error } = await falaDb
+                .from("perfis")
+                .update({
+                    nivel_cefr: FalaCore.NIVEIS_CEFR.includes(nivel) ? nivel : "A1",
+                    status: ["ativo", "pausado", "inativo"].includes(status) ? status : "ativo",
+                    horario_fixo: horario,
+                    link_aula: link,
+                    aulas_concluidas: concluidas,
+                    total_aulas_contrato: total
+                })
+                .eq("id", id);
+
+            if (error) throw error;
+            FalaCore.mostrarToast("Ficha do aluno atualizada!");
+            await carregarAlunosEConvites();
+        } catch {
+            FalaCore.mostrarToast("Erro ao atualizar ficha do aluno.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // =========================================================================
+    // 3. DIÁRIO E PRONTUÁRIO PRIVADO (SALVO EM gestao_alunos)
+    // =========================================================================
+    function abrirModalDiario(alunoId) {
+        const aluno = cacheAlunos.find((a) => a.id === alunoId);
+        if (!aluno) return;
+        alunoSelecionadoDiario = aluno;
+
+        document.getElementById("titulo-modal-diario").textContent = (aluno.nome || aluno.email).toUpperCase();
+        document.getElementById("badge-nivel-diario").textContent = aluno.nivel_cefr || "A1";
+        document.getElementById("diario-notas-aluno").value = aluno.notas_pedagogicas || "";
+
+        const profObj = [aluno.profissao, aluno.objetivo].filter(Boolean).join(" • ");
+        document.getElementById("diag-profissao-objetivo").textContent = profObj || "Diagnóstico inicial ainda não preenchido pelo aluno.";
+        document.getElementById("diag-frustracao").textContent = aluno.frustracao ? `"${aluno.frustracao}"` : "";
+
+        document.getElementById("modal-diario-aluno").classList.remove("hidden");
+    }
+
+    function fecharModalDiario() {
+        document.getElementById("modal-diario-aluno").classList.add("hidden");
+        alunoSelecionadoDiario = null;
+    }
+
+    async function salvarNotasPedagogicasDiario() {
+        if (!alunoSelecionadoDiario) return;
+        const btn = document.getElementById("btn-salvar-notas-diario");
+        const notas = FalaCore.limparTextoMultilinha(document.getElementById("diario-notas-aluno").value, 10000);
+        btn.disabled = true;
+
+        try {
+            const { error } = await falaDb.from("gestao_alunos").upsert([{
+                aluno_id: alunoSelecionadoDiario.id,
+                notas_pedagogicas: notas,
+                atualizado_em: new Date().toISOString()
+            }], { onConflict: "aluno_id" });
+
+            if (error) throw error;
+            FalaCore.mostrarToast("Prontuário privado salvo!");
+            fecharModalDiario();
+            await carregarAlunosEConvites();
+        } catch {
+            FalaCore.mostrarToast("Erro ao salvar prontuário.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function registrarPresencaRapida(presente) {
+        if (!alunoSelecionadoDiario) return;
+        const a = alunoSelecionadoDiario;
+
+        try {
+            if (presente) {
+                const novasAulas = (Number(a.aulas_concluidas) || 0) + 1;
+                await Promise.all([
+                    falaDb.from("perfis").update({ aulas_concluidas: novasAulas }).eq("id", a.id),
+                    falaDb.from("gestao_alunos").upsert([{ aluno_id: a.id, faltas_seguidas: 0, atualizado_em: new Date().toISOString() }], { onConflict: "aluno_id" }),
+                    falaDb.from("aulas").insert([{ aluno_id: a.id, data_hora: new Date().toISOString(), status: "realizada" }])
+                ]);
+                FalaCore.mostrarToast("+1 aula concluída registrada!");
+            } else {
+                const novasFaltas = (Number(a.faltas_seguidas) || 0) + 1;
+                await Promise.all([
+                    falaDb.from("gestao_alunos").upsert([{ aluno_id: a.id, faltas_seguidas: novasFaltas, atualizado_em: new Date().toISOString() }], { onConflict: "aluno_id" }),
+                    falaDb.from("aulas").insert([{ aluno_id: a.id, data_hora: new Date().toISOString(), status: "falta" }])
+                ]);
+                FalaCore.mostrarToast("Falta registrada no prontuário.", "aviso");
+            }
+            fecharModalDiario();
+            await carregarAlunosEConvites();
+        } catch {
+            FalaCore.mostrarToast("Erro ao registrar frequência.", "erro");
+        }
+    }
+
+    // =========================================================================
+    // 4. AULAS HTML (UPLOAD PRIVADO NO SUPABASE STORAGE + PREVIEW SANDBOX)
+    // =========================================================================
+    function alternarModoHtml(modo) {
+        modoEntradaHtml = modo;
+        const tabArq = document.getElementById("tab-modo-arquivo");
+        const tabCod = document.getElementById("tab-modo-codigo");
+        const boxArq = document.getElementById("box-upload-html");
+        const boxCod = document.getElementById("box-colar-html");
+
+        if (modo === "arquivo") {
+            tabArq.className = "text-terracotta border-b-2 border-terracotta pb-0.5 px-1";
+            tabCod.className = "text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1";
+            boxArq.classList.remove("hidden");
+            boxCod.classList.add("hidden");
+        } else {
+            tabCod.className = "text-terracotta border-b-2 border-terracotta pb-0.5 px-1";
+            tabArq.className = "text-darkSlate/40 hover:text-darkSlate pb-0.5 px-1";
+            boxCod.classList.remove("hidden");
+            boxArq.classList.add("hidden");
+        }
+    }
+
+    function lerArquivoHtmlSelecionado(file) {
+        if (!/\.html?$/i.test(file.name)) {
+            FalaCore.mostrarToast("Selecione um arquivo com extensão .html ou .htm.", "erro");
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            FalaCore.mostrarToast("O arquivo HTML excede o limite de 10 MB.", "erro");
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            conteudoHtmlArquivoCarregado = String(reader.result || "");
+            document.getElementById("txt-dropzone-html").textContent = `Arquivo pronto: ${file.name} (${Math.ceil(file.size / 1024)} KB)`;
+            FalaCore.mostrarToast("Arquivo HTML carregado! Clique em Testar Preview se desejar.");
+        };
+        reader.onerror = () => {
+            FalaCore.mostrarToast("Não foi possível ler o arquivo selecionado.", "erro");
+        };
+        reader.readAsText(file, "UTF-8");
+    }
+
+    function obterConteudoHtmlAtual() {
+        return modoEntradaHtml === "arquivo"
+            ? conteudoHtmlArquivoCarregado.trim()
+            : document.getElementById("textarea-codigo-html").value.trim();
+    }
+
+    function abrirVisualizadorHtml(titulo, htmlString) {
+        const modal = document.getElementById("modal-preview-html");
+        const iframe = document.getElementById("iframe-preview-html");
+        document.getElementById("titulo-preview-html").textContent = titulo || "Material da Aula";
+        iframe.srcdoc = htmlString;
+        modal.classList.remove("hidden");
+    }
+
+    function fecharPreviewHtml() {
+        const modal = document.getElementById("modal-preview-html");
+        const iframe = document.getElementById("iframe-preview-html");
+        iframe.srcdoc = "";
+        modal.classList.add("hidden");
+    }
+
+    function abrirPreviewFormularioAtual() {
+        const html = obterConteudoHtmlAtual();
+        if (!html) {
+            FalaCore.mostrarToast("Carregue um arquivo .html ou cole o código primeiro.", "aviso");
+            return;
+        }
+        const tema = document.getElementById("tema-aula-material").value.trim() || "Pré-visualização da Aula";
+        abrirVisualizadorHtml(tema, html);
+    }
+
+    function sugerirProximoNumeroAula() {
+        const alunoId = document.getElementById("select-aluno-material").value;
+        if (!alunoId) return;
+        const aulasDoAluno = cacheMateriais.filter((m) => m.aluno_id === alunoId);
+        const maiorNum = aulasDoAluno.reduce((max, m) => Math.max(max, Number(m.numero_aula) || 0), 0);
+        document.getElementById("numero-aula-material").value = String(maiorNum + 1);
+    }
+
+    async function publicarAulaHtml(event) {
+        event.preventDefault();
+        const btn = document.getElementById("btn-publicar-material");
+        if (btn.disabled) return;
+
+        const alunoId = document.getElementById("select-aluno-material").value;
+        const numeroAula = Math.max(1, parseInt(document.getElementById("numero-aula-material").value, 10) || 1);
+        const dataAula = document.getElementById("data-aula-material").value;
+        const titulo = FalaCore.limparTextoLinhaUnica(document.getElementById("tema-aula-material").value, 200);
+        const resumo = FalaCore.limparTextoLinhaUnica(document.getElementById("resumo-aula-material").value, 500) || null;
+        const htmlConteudo = obterConteudoHtmlAtual();
+
+        if (!alunoId || !titulo || !dataAula) {
+            FalaCore.mostrarToast("Preencha o aluno, número, data e título da aula.", "aviso");
+            return;
+        }
+        if (!htmlConteudo) {
+            FalaCore.mostrarToast("Selecione um arquivo .html ou cole o código da aula.", "aviso");
+            return;
+        }
+
+        btn.disabled = true;
+        const textoOriginal = btn.innerHTML;
+        btn.textContent = "PUBLICANDO NO HISTÓRICO...";
+
+        try {
+            const storagePath = `${alunoId}/${crypto.randomUUID()}.html`;
+            const blob = new Blob([htmlConteudo], { type: "text/html;charset=utf-8" });
+
+            const { error: uploadError } = await falaDb.storage
+                .from("materiais")
+                .upload(storagePath, blob, { contentType: "text/html", upsert: false });
+
+            if (uploadError) throw uploadError;
+
+            const dataFormatadaBr = dataAula.split("-").reverse().join("/");
+
+            const { error: insertError } = await falaDb.from("materiais").insert([{
+                aluno_id: alunoId,
+                numero_aula: numeroAula,
+                data_aula: dataAula,
+                data: dataFormatadaBr,
+                titulo,
+                tema: titulo,
+                resumo,
+                tipo: "outro",
+                formato: "Documento",
+                formato_aula: "html",
+                arquivo_path: storagePath
+            }]);
+
+            if (insertError) throw insertError;
+
+            FalaCore.mostrarToast("Aula HTML publicada no histórico do aluno!");
+            conteudoHtmlArquivoCarregado = "";
+            document.getElementById("tema-aula-material").value = "";
+            document.getElementById("resumo-aula-material").value = "";
+            document.getElementById("textarea-codigo-html").value = "";
+            document.getElementById("file-input-html").value = "";
+            document.getElementById("txt-dropzone-html").textContent = "Arraste o arquivo .html da aula ou clique para selecionar";
+
+            await carregarMateriaisPublicados();
+            sugerirProximoNumeroAula();
+        } catch (err) {
+            FalaCore.mostrarToast("Falha ao publicar a aula HTML.", "erro");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = textoOriginal;
+        }
+    }
+
+    async function carregarMateriaisPublicados() {
+        const { data } = await falaDb
+            .from("materiais")
+            .select("*")
+            .order("data_aula", { ascending: false })
+            .order("criado_em", { ascending: false });
+
+        cacheMateriais = data || [];
+        renderHistoricoMateriaisPublicados();
+    }
+
+    function renderHistoricoMateriaisPublicados() {
+        const container = document.getElementById("lista-materiais-publicados");
+        const filtro = document.getElementById("filtro-materiais-aluno")?.value || "todos";
+        if (!container) return;
+
+        const lista = filtro === "todos"
+            ? cacheMateriais
+            : cacheMateriais.filter((m) => m.aluno_id === filtro);
+
+        container.innerHTML = "";
+        if (lista.length === 0) {
+            container.innerHTML = `<p class="p-8 text-center text-darkSlate/40">Nenhuma aula publicada para este filtro.</p>`;
+            return;
+        }
+
+        lista.forEach((mat) => {
+            const aluno = cacheAlunos.find((a) => a.id === mat.aluno_id);
+            const nomeAluno = aluno ? (aluno.nome || aluno.email) : "Aluno";
+            const dataExibicao = mat.data_aula ? mat.data_aula.split("-").reverse().join("/") : (mat.data || "");
+
+            const row = document.createElement("div");
+            row.className = "p-4 hover:bg-alabaster/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+            row.innerHTML = `
+                <div class="space-y-0.5 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        ${mat.numero_aula ? `<span class="bg-deepBlue text-white text-[10px] font-montserrat font-black px-2 py-0.5 rounded uppercase">Aula ${String(mat.numero_aula).padStart(2, "0")}</span>` : ""}
+                        <span class="font-bold text-deepBlue text-sm truncate">${esc(mat.titulo || mat.tema)}</span>
+                        <span class="text-[10px] font-semibold text-terracotta uppercase">• ${esc(nomeAluno)}</span>
+                    </div>
+                    <p class="text-[11px] text-darkSlate/55">${esc(dataExibicao)}${mat.resumo ? ` — ${esc(mat.resumo)}` : ""}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" class="btn-abrir-aula bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand text-[10px] font-bold px-3 py-2 rounded-xl uppercase flex items-center gap-1">
+                        <i class="ph ph-eye-bold text-terracotta"></i> Abrir Aula
+                    </button>
+                    <button type="button" class="btn-excluir-aula bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold px-3 py-2 rounded-xl uppercase">
+                        Excluir
+                    </button>
+                </div>
+            `;
+
+            row.querySelector(".btn-abrir-aula")?.addEventListener("click", () => abrirMaterialArmazenado(mat));
+            row.querySelector(".btn-excluir-aula")?.addEventListener("click", () => excluirMaterialPublicado(mat));
+            container.appendChild(row);
+        });
+    }
+
+    async function abrirMaterialArmazenado(mat) {
+        if (!mat.arquivo_path) {
+            const urlExt = FalaCore.validarUrlHttps(mat.url_externa || mat.link_url);
+            if (urlExt) window.open(urlExt, "_blank", "noopener,noreferrer");
+            return;
+        }
+        try {
+            const { data: blob, error } = await falaDb.storage.from("materiais").download(mat.arquivo_path);
+            if (error || !blob) throw error;
+            const htmlText = await blob.text();
+            abrirVisualizadorHtml(mat.titulo || mat.tema, htmlText);
+        } catch {
+            FalaCore.mostrarToast("Não foi possível carregar o arquivo HTML da aula.", "erro");
+        }
+    }
+
+    async function excluirMaterialPublicado(mat) {
+        if (!confirm(`Excluir a aula "${mat.titulo || mat.tema}" do histórico do aluno?`)) return;
+        try {
+            if (mat.arquivo_path) {
+                await falaDb.storage.from("materiais").remove([mat.arquivo_path]);
+            }
+            const { error } = await falaDb.from("materiais").delete().eq("id", mat.id);
+            if (error) throw error;
+            FalaCore.mostrarToast("Aula removida do histórico.");
+            await carregarMateriaisPublicados();
+        } catch {
+            FalaCore.mostrarToast("Erro ao excluir material.", "erro");
+        }
+    }
+
+    // =========================================================================
+    // 5. LABORATÓRIO DE FALA (TAREFAS + GRAVAÇÕES DE VOZ EM entregas)
+    // =========================================================================
+    async function criarNovaTarefaFala(event) {
+        event.preventDefault();
+        const btn = document.getElementById("btn-salvar-nova-tarefa");
+        if (btn.disabled) return;
+
+        const alunoId = document.getElementById("tarefa-aluno-id").value;
+        const titulo = FalaCore.limparTextoLinhaUnica(document.getElementById("tarefa-titulo").value, 200);
+        const descricao = FalaCore.limparTextoMultilinha(document.getElementById("tarefa-descricao").value, 3000);
+        const prazoRaw = document.getElementById("tarefa-prazo").value;
+        const prazo = prazoRaw ? new Date(`${prazoRaw}T23:59:59`).toISOString() : null;
+
+        if (!alunoId || !titulo || !descricao) {
+            FalaCore.mostrarToast("Informe aluno, título e instruções da prática.", "aviso");
+            return;
+        }
+
+        btn.disabled = true;
+        try {
+            const { error } = await falaDb.from("tarefas").insert([{
+                aluno_id: alunoId,
+                titulo,
+                descricao,
+                prazo
+            }]);
+            if (error) throw error;
+
+            FalaCore.mostrarToast("Desafio de fala enviado ao aluno!");
+            event.target.reset();
+            document.getElementById("form-nova-tarefa").classList.add("hidden");
+        } catch {
+            FalaCore.mostrarToast("Erro ao criar atividade de fala.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function carregarEntregasPendentes() {
+        const { data, error } = await falaDb
+            .from("entregas")
+            .select("id, tarefa_id, aluno_id, resposta_texto, arquivo_path, status, entregue_em, tarefas(titulo, descricao)")
+            .eq("status", "aguardando_correcao")
+            .order("entregue_em", { ascending: true });
+
+        if (error) return;
+        cacheEntregasPendentes = data || [];
+
+        document.getElementById("card-pendentes-total").textContent = String(cacheEntregasPendentes.length).padStart(2, "0");
+        atualizarSininho(cacheEntregasPendentes.length);
+        await renderFilaEntregas();
+    }
+
+    function atualizarSininho(qtd) {
+        const badge = document.getElementById("badge-notificacao");
+        const texto = document.getElementById("texto-notificacao-dropdown");
+        if (!badge) return;
+        if (qtd <= 0) {
+            badge.classList.add("hidden");
+            if (texto) texto.textContent = "Nenhuma gravação aguardando feedback.";
+        } else {
+            badge.classList.remove("hidden");
+            badge.textContent = qtd > 99 ? "99+" : String(qtd);
+            if (texto) texto.textContent = `Você possui ${qtd} gravação(ões) aguardando feedback no Laboratório.`;
+        }
+    }
+
+    async function renderFilaEntregas() {
+        const tbody = document.getElementById("tabela-fila-correcao");
+        const contadorBadge = document.getElementById("badge-contador-tarefas");
+        const alertaBox = document.getElementById("container-alerta-24h");
+        if (!tbody) return;
+
+        contadorBadge.textContent = `${cacheEntregasPendentes.length} PENDENTES`;
+        alertaBox.classList.add("hidden");
+        tbody.innerHTML = "";
+
+        if (cacheEntregasPendentes.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-darkSlate/40">Nenhuma entrega pendente de correção no momento.</td></tr>`;
+            return;
+        }
+
+        const agora = new Date();
+
+        for (const entrega of cacheEntregasPendentes) {
+            const aluno = cacheAlunos.find((a) => a.id === entrega.aluno_id) || { nome: "Aluno", horario_fixo: "" };
+            const tituloTarefa = entrega.tarefas?.titulo || "Prática de Fala";
+
+            // Alerta de urgência 24h antes da próxima aula
+            const diasAluno = FalaCore.extrairDiasSemana(aluno.horario_fixo);
+            const horaMatch = (aluno.horario_fixo || "").match(/(\d{1,2}):(\d{2})/);
+            if (diasAluno.length && horaMatch) {
+                const hrs = parseInt(horaMatch[1], 10);
+                const mins = parseInt(horaMatch[2], 10);
+                diasAluno.forEach((diaSemana) => {
+                    const prox = new Date(agora);
+                    prox.setHours(hrs, mins, 0, 0);
+                    let diffDias = (diaSemana - agora.getDay() + 7) % 7;
+                    if (diffDias === 0 && prox < agora) diffDias = 7;
+                    prox.setDate(prox.getDate() + diffDias);
+                    const ms = prox - agora;
+                    if (ms > 0 && ms <= 24 * 60 * 60 * 1000) {
+                        alertaBox.textContent = `Urgência 24h: A aula de ${aluno.nome} está próxima (${aluno.horario_fixo}) e a gravação "${tituloTarefa}" aguarda feedback!`;
+                        alertaBox.className = "p-4 rounded-2xl text-white font-montserrat font-black text-xs uppercase tracking-wide flex items-center gap-3 shadow-md alerta-24h-critico";
+                        alertaBox.classList.remove("hidden");
+                    }
+                });
+            }
+
+            let signedAudioUrl = null;
+            if (entrega.arquivo_path) {
+                const { data: signed } = await falaDb.storage
+                    .from("entregas")
+                    .createSignedUrl(entrega.arquivo_path, 3600);
+                signedAudioUrl = signed?.signedUrl || null;
+            }
+
+            const dataFmt = new Date(entrega.entregue_em).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit"
+            });
+
+            const tr = document.createElement("tr");
+            tr.className = "hover:bg-alabaster/40 transition-colors";
+            tr.innerHTML = `
+                <td class="p-4 font-bold text-deepBlue">${esc(aluno.nome || aluno.email)}</td>
+                <td class="p-4 font-semibold text-darkSlate">${esc(tituloTarefa)}</td>
+                <td class="p-4 text-darkSlate/60">${esc(dataFmt)}</td>
+                <td class="p-4 space-y-1.5">
+                    ${signedAudioUrl
+                        ? `<audio controls preload="metadata" src="${esc(signedAudioUrl)}" class="h-9 max-w-[250px]"></audio>`
+                        : `<span class="text-darkSlate/50 italic">Entrega em texto</span>`
+                    }
+                    ${entrega.resposta_texto ? `<p class="text-[11px] text-darkSlate/70 max-w-xs truncate">${esc(entrega.resposta_texto)}</p>` : ""}
+                </td>
+                <td class="p-4 text-center">
+                    <button type="button" class="btn-dar-feedback bg-terracotta hover:bg-[#c44e2d] text-white text-[10px] font-black px-3.5 py-2 rounded-xl uppercase tracking-wider shadow-sm">
+                        Avaliar
+                    </button>
+                </td>
+            `;
+
+            tr.querySelector(".btn-dar-feedback")?.addEventListener("click", () => {
+                abrirModalCorrecao(entrega, aluno.nome || aluno.email, tituloTarefa);
+            });
+            tbody.appendChild(tr);
+        }
+    }
+
+    function abrirModalCorrecao(entrega, nomeAluno, tituloTarefa) {
+        entregaSelecionadaModal = entrega;
+        document.getElementById("titulo-modal-correcao").textContent = `Feedback: ${nomeAluno.toUpperCase()}`;
+        document.getElementById("subtitulo-modal-correcao").textContent = `Atividade: ${tituloTarefa}`;
+
+        const boxNota = document.getElementById("box-nota-aluno-modal");
+        if (entrega.resposta_texto) {
+            boxNota.textContent = `Comentário do aluno: "${entrega.resposta_texto}"`;
+            boxNota.classList.remove("hidden");
+        } else {
+            boxNota.classList.add("hidden");
+        }
+
+        document.getElementById("modal-correcao-tarefa").classList.remove("hidden");
+    }
+
+    function fecharModalCorrecao() {
+        document.getElementById("modal-correcao-tarefa").classList.add("hidden");
+        document.getElementById("campo-feedback-pedagogico").value = "";
+        entregaSelecionadaModal = null;
+    }
+
+    async function confirmarFeedbackEntrega() {
+        if (!entregaSelecionadaModal) return;
+        const fb = FalaCore.limparTextoMultilinha(document.getElementById("campo-feedback-pedagogico").value, 5000);
+        const btn = document.getElementById("btn-confirmar-feedback");
+        if (!fb || btn.disabled) {
+            FalaCore.mostrarToast("Escreva o feedback antes de concluir.", "aviso");
+            return;
+        }
+
+        btn.disabled = true;
+        try {
+            const { error } = await falaDb
+                .from("entregas")
+                .update({
+                    status: "corrigida",
+                    feedback_professor: fb,
+                    corrigida_em: new Date().toISOString()
+                })
+                .eq("id", entregaSelecionadaModal.id);
+
+            if (error) throw error;
+            FalaCore.mostrarToast("Feedback enviado ao aluno!");
+            fecharModalCorrecao();
+            await carregarEntregasPendentes();
+        } catch {
+            FalaCore.mostrarToast("Erro ao registrar feedback.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // =========================================================================
+    // 6. FINANCEIRO DOCENTE (ISOLADO EM gestao_alunos)
+    // =========================================================================
+    function renderFinanceiroAlunos(alunos) {
+        const tbody = document.getElementById("tabela-financeiro-alunos");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+
+        let totalRecebido = 0;
+        let totalPendente = 0;
+        let totalAtrasado = 0;
+
+        if (alunos.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-darkSlate/40">Nenhum aluno cadastrado.</td></tr>`;
+        } else {
+            alunos.forEach((a) => {
+                const valor = Number(a.valor_mensalidade) || 0;
+                const diaVenc = Number(a.dia_vencimento) || 10;
+                const status = a.status_financeiro || "Pendente";
+
+                if (status === "Pago") totalRecebido += valor;
+                else if (status === "Atrasado") totalAtrasado += valor;
+                else if (status === "Pendente") totalPendente += valor;
+
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-alabaster/40 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-deepBlue">${esc(a.nome || a.email)}</td>
+                    <td class="p-4">
+                        <input type="number" step="0.01" min="0" data-fin="valor" value="${valor.toFixed(2)}" class="w-28 bg-alabaster border border-softSand rounded-lg px-2.5 py-1.5 font-bold text-deepBlue">
+                    </td>
+                    <td class="p-4">
+                        <input type="number" min="1" max="31" data-fin="dia" value="${diaVenc}" class="w-16 text-center bg-alabaster border border-softSand rounded-lg px-2 py-1.5 font-bold">
+                    </td>
+                    <td class="p-4 font-semibold text-darkSlate/70">${Number(a.aulas_concluidas) || 0} / ${Number(a.total_aulas_contrato) || 24}</td>
+                    <td class="p-4">
+                        <select data-fin="status" class="text-xs font-bold rounded-lg px-2.5 py-1.5 border border-softSand bg-alabaster">
+                            <option value="Pago" ${status === "Pago" ? "selected" : ""}>Pago</option>
+                            <option value="Pendente" ${status === "Pendente" ? "selected" : ""}>Pendente</option>
+                            <option value="Atrasado" ${status === "Atrasado" ? "selected" : ""}>Atrasado</option>
+                            <option value="Isento" ${status === "Isento" ? "selected" : ""}>Isento</option>
+                        </select>
+                    </td>
+                    <td class="p-4 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <button type="button" class="btn-fin-salvar bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase">Salvar</button>
+                            ${status !== "Pago" ? `<button type="button" class="btn-fin-baixa bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black px-3 py-1.5 rounded-lg uppercase">Dar Baixa</button>` : ""}
+                        </div>
+                    </td>
+                `;
+
+                tr.querySelector(".btn-fin-salvar")?.addEventListener("click", () => salvarLinhaFinanceira(a.id, tr));
+                tr.querySelector(".btn-fin-baixa")?.addEventListener("click", () => darBaixaFinanceiro(a.id, tr));
+                tbody.appendChild(tr);
+            });
+        }
+
+        const fmt = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        document.getElementById("fin-total-recebido").textContent = fmt(totalRecebido);
+        document.getElementById("fin-total-pendente").textContent = fmt(totalPendente);
+        document.getElementById("fin-total-atrasado").textContent = fmt(totalAtrasado);
+        document.getElementById("card-recebido-mes-kpi").textContent = fmt(totalRecebido);
+    }
+
+    async function salvarLinhaFinanceira(alunoId, trEl, statusForcado = null) {
+        const valor = Math.max(0, parseFloat(trEl.querySelector('[data-fin="valor"]').value) || 0);
+        const dia = Math.min(31, Math.max(1, parseInt(trEl.querySelector('[data-fin="dia"]').value, 10) || 10));
+        const status = statusForcado || trEl.querySelector('[data-fin="status"]').value;
+
+        try {
+            const { error } = await falaDb.from("gestao_alunos").upsert([{
+                aluno_id: alunoId,
+                valor_mensalidade: valor,
+                dia_vencimento: dia,
+                status_financeiro: status,
+                atualizado_em: new Date().toISOString()
+            }], { onConflict: "aluno_id" });
+
+            if (error) throw error;
+            FalaCore.mostrarToast("Dados financeiros atualizados!");
+            await carregarAlunosEConvites();
+        } catch {
+            FalaCore.mostrarToast("Erro ao salvar dados financeiros.", "erro");
+        }
+    }
+
+    function darBaixaFinanceiro(alunoId, trEl) {
+        salvarLinhaFinanceira(alunoId, trEl, "Pago");
+    }
+
+    // =========================================================================
+    // 7. DROPDOWNS E CHAT REALTIME
+    // =========================================================================
+    function popularDropdownsAlunos(alunosAtivos) {
+        const idsSelect = ["select-aluno-material", "tarefa-aluno-id"];
+        idsSelect.forEach((selId) => {
+            const sel = document.getElementById(selId);
+            if (!sel) return;
+            const valorAnterior = sel.value;
+            sel.innerHTML = `<option value="" disabled selected>Selecione o aluno...</option>`;
+            alunosAtivos.forEach((a) => {
+                const opt = document.createElement("option");
+                opt.value = a.id;
+                opt.textContent = a.nome || a.email;
+                sel.appendChild(opt);
+            });
+            if (valorAnterior && alunosAtivos.some((a) => a.id === valorAnterior)) {
+                sel.value = valorAnterior;
+            }
+        });
+
+        const filtroMat = document.getElementById("filtro-materiais-aluno");
+        if (filtroMat) {
+            const ant = filtroMat.value || "todos";
+            filtroMat.innerHTML = `<option value="todos">Todos os alunos</option>`;
+            alunosAtivos.forEach((a) => {
+                const opt = document.createElement("option");
+                opt.value = a.id;
+                opt.textContent = a.nome || a.email;
+                filtroMat.appendChild(opt);
+            });
+            filtroMat.value = ant;
+        }
+    }
+
+    function popularListaLateralChat(alunos) {
+        const container = document.getElementById("lista-conversas-alunos-emails");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (alunos.length === 0) {
+            container.innerHTML = `<p class="p-4 text-xs text-darkSlate/40 text-center">Nenhum aluno disponível.</p>`;
+            return;
+        }
+
+        alunos.forEach((a) => {
+            const nome = a.nome || a.email;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.dataset.chatAluno = a.id;
+            btn.className = "w-full text-left p-4 hover:bg-alabaster transition-colors flex items-center justify-between gap-2 outline-none";
+            btn.innerHTML = `
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-full bg-darkSlate text-white font-montserrat font-black flex items-center justify-center text-[10px] shrink-0">${esc(nome.charAt(0).toUpperCase())}</div>
+                    <span class="font-semibold truncate uppercase">${esc(nome)}</span>
+                </div>
+                <span id="dot-nao-lida-${esc(a.id)}" class="hidden w-2.5 h-2.5 rounded-full bg-terracotta shrink-0"></span>
+            `;
+            btn.addEventListener("click", () => abrirChatAluno(a.id, nome));
+            container.appendChild(btn);
+        });
+    }
+
+    async function abrirChatAluno(alunoId, nome) {
+        idAlunoAtivoChat = alunoId;
+        document.getElementById("chat-header-nome").textContent = nome.toUpperCase();
+        document.getElementById("chat-header-sigla").textContent = nome.charAt(0).toUpperCase();
+        document.getElementById(`dot-nao-lida-${alunoId}`)?.classList.add("hidden");
+        document.getElementById("badge-chat-nao-lido")?.classList.add("hidden");
+
+        await carregarMensagensChat();
+    }
+
+    async function carregarMensagensChat() {
+        if (!idAlunoAtivoChat || !idProfessorLogado) return;
+        const { data: mensagens, error } = await falaDb
+            .from("mensagens")
+            .select("*")
+            .eq("aluno_id", idAlunoAtivoChat)
+            .eq("apagada", false)
+            .order("criado_em", { ascending: true });
+
+        if (error) return;
+        renderBaloesChat(mensagens || []);
+
+        // Marca mensagens recebidas pelo professor como lidas
+        const naoLidasIds = (mensagens || [])
+            .filter((m) => m.recebido_por === idProfessorLogado && !m.lida)
+            .map((m) => m.id);
+
+        if (naoLidasIds.length > 0) {
+            await falaDb.from("mensagens").update({ lida: true }).in("id", naoLidasIds);
+        }
+    }
+
+    function renderBaloesChat(mensagens) {
+        const container = document.getElementById("corpo-historico-mensagens");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (mensagens.length === 0) {
+            container.innerHTML = `<p class="text-xs text-darkSlate/40 text-center py-10">Nenhuma mensagem trocada com este aluno ainda.</p>`;
+            return;
+        }
+
+        mensagens.forEach((msg) => {
+            const souEu = msg.enviado_por === idProfessorLogado;
+            const wrapper = document.createElement("div");
+            wrapper.className = `flex flex-col w-full max-w-[82%] ${souEu ? "ml-auto items-end" : "mr-auto items-start"}`;
+
+            const balao = document.createElement("div");
+            balao.className = `p-3 rounded-2xl text-xs leading-relaxed ${souEu ? "bg-terracotta text-white rounded-br-none" : "bg-deepBlue text-softSand rounded-bl-none"}`;
+            balao.textContent = msg.texto;
+
+            const hora = document.createElement("span");
+            hora.className = "text-[9px] text-darkSlate/40 mt-1 px-1";
+            hora.textContent = new Date(msg.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+            wrapper.appendChild(balao);
+            wrapper.appendChild(hora);
+            container.appendChild(wrapper);
+        });
+
+        container.scrollTop = container.scrollHeight;
+    }
+
+    async function enviarMensagemDocente(event) {
+        event.preventDefault();
+        if (!idAlunoAtivoChat || !idProfessorLogado) {
+            FalaCore.mostrarToast("Selecione um aluno na lateral primeiro.", "aviso");
+            return;
+        }
+
+        const input = document.getElementById("input-texto-mensagem-docente");
+        const btn = document.getElementById("btn-enviar-msg");
+        const texto = FalaCore.limparTextoMultilinha(input.value, 2000);
+        if (!texto || btn.disabled) return;
+
+        input.value = "";
+        btn.disabled = true;
+
+        try {
+            const { error } = await falaDb.from("mensagens").insert([{
+                aluno_id: idAlunoAtivoChat,
+                enviado_por: idProfessorLogado,
+                recebido_por: idAlunoAtivoChat,
+                texto
+            }]);
+            if (error) throw error;
+            await carregarMensagensChat();
+        } catch {
+            input.value = texto;
+            FalaCore.mostrarToast("Não foi possível enviar a mensagem.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function inicializarCanaisRealtime() {
+        falaDb
+            .channel("docente-hub-realtime")
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensagens" }, (payload) => {
+                const nova = payload.new;
+                if (nova.aluno_id === idAlunoAtivoChat) {
+                    carregarMensagensChat();
+                } else if (nova.recebido_por === idProfessorLogado) {
+                    document.getElementById("badge-chat-nao-lido")?.classList.remove("hidden");
+                    document.getElementById(`dot-nao-lida-${nova.aluno_id}`)?.classList.remove("hidden");
+                    FalaCore.mostrarToast("Nova mensagem recebida de um aluno!", "aviso");
+                }
+            })
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "entregas" }, () => {
+                carregarEntregasPendentes();
+                FalaCore.mostrarToast("Nova gravação de fala enviada no Laboratório!", "aviso");
+            })
+            .subscribe();
+    }
+
+    // =========================================================================
+    // NAVEGAÇÃO ENTRE ABAS
+    // =========================================================================
+    function alternarAbaProfessor(abaAlvo) {
+        const abas = ["visao-geral", "agenda", "gestao-alunos", "postar-materiais", "laboratorio", "financeiro", "caixa-entrada"];
+
+        abas.forEach((aba) => {
+            const el = document.getElementById(`aba-${aba}`);
+            if (el) {
+                el.classList.add("hidden");
+                el.classList.remove("flex");
+            }
+
+            const btn = document.getElementById(`btn-prof-${aba}`);
+            if (btn) {
+                btn.className = aba === "caixa-entrada"
+                    ? "nav-btn-prof w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group"
+                    : "nav-btn-prof w-full flex items-center gap-3.5 hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group";
+
+                const icone = btn.querySelector(".nav-icon");
+                if (icone) {
+                    icone.classList.remove("text-terracotta");
+                    icone.classList.add("text-slate-400", "group-hover:text-white");
+                }
+            }
+        });
+
+        const target = document.getElementById(`aba-${abaAlvo}`);
+        if (target) {
+            target.classList.remove("hidden");
+            if (abaAlvo === "caixa-entrada") target.classList.add("flex");
+        }
+
+        const btnAtivo = document.getElementById(`btn-prof-${abaAlvo}`);
+        if (btnAtivo) {
+            btnAtivo.className = abaAlvo === "caixa-entrada"
+                ? "nav-btn-prof w-full flex items-center justify-between bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group"
+                : "nav-btn-prof w-full flex items-center gap-3.5 bg-sidebarActive/70 border border-slate-700/40 text-white px-4 py-3 rounded-xl font-bold transition-all text-left text-sm group";
+
+            const iconeAtivo = btnAtivo.querySelector(".nav-icon");
+            if (iconeAtivo) {
+                iconeAtivo.classList.remove("text-slate-400", "group-hover:text-white");
+                iconeAtivo.classList.add("text-terracotta");
+            }
+        }
+    }
+})();
