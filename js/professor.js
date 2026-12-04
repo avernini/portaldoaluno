@@ -137,9 +137,10 @@
         // Filtro de alunos
         document.getElementById("filtro-busca-aluno")?.addEventListener("input", filtrarCardsAlunos);
 
-        // Modal Diário
+        // Modal Diário & Relatório Pós-Aula
         document.getElementById("btn-fechar-modal-diario")?.addEventListener("click", fecharModalDiario);
         document.getElementById("btn-salvar-notas-diario")?.addEventListener("click", salvarNotasPedagogicasDiario);
+        document.getElementById("form-relatorio-pos-aula")?.addEventListener("submit", salvarRelatorioPosAula);
         document.getElementById("btn-presenca-sim")?.addEventListener("click", () => registrarPresencaRapida(true));
         document.getElementById("btn-presenca-falta")?.addEventListener("click", () => registrarPresencaRapida(false));
 
@@ -734,7 +735,125 @@
         document.getElementById("diag-profissao-objetivo").textContent = profObj || "Diagnóstico inicial ainda não preenchido pelo aluno.";
         document.getElementById("diag-frustracao").textContent = aluno.frustracao ? `"${aluno.frustracao}"` : "";
 
+        const inputDataRel = document.getElementById("diario-data-aula");
+        if (inputDataRel) inputDataRel.value = new Date().toISOString().slice(0, 10);
+
         document.getElementById("modal-diario-aluno").classList.remove("hidden");
+        carregarRelatoriosEvolucaoPrivada(aluno.id);
+    }
+
+    async function carregarRelatoriosEvolucaoPrivada(alunoId) {
+        const container = document.getElementById("lista-evolucao-privada");
+        const badgeEvolucao = document.getElementById("badge-evolucao-resumo");
+        if (!container) return;
+
+        container.innerHTML = `<p class="text-xs text-darkSlate/45 py-3 text-center">Carregando histórico...</p>`;
+
+        const { data, error } = await falaDb
+            .from("anotacoes_professor")
+            .select("*")
+            .eq("aluno_id", alunoId)
+            .order("data_aula", { ascending: false })
+            .order("criado_em", { ascending: false });
+
+        if (error) {
+            container.innerHTML = `<p class="text-xs text-rose-600 py-3 text-center">Erro ao carregar relatórios.</p>`;
+            return;
+        }
+
+        const lista = data || [];
+        if (badgeEvolucao) {
+            const comNota = lista.filter((r) => r.nota_fluencia != null);
+            if (comNota.length >= 2) {
+                const primeira = comNota[comNota.length - 1].nota_fluencia;
+                const ultima = comNota[0].nota_fluencia;
+                badgeEvolucao.textContent = `Evolução: ${primeira}★ → ${ultima}★ (${lista.length} aulas)`;
+                badgeEvolucao.classList.remove("hidden");
+            } else if (comNota.length === 1) {
+                badgeEvolucao.textContent = `Atual: ${comNota[0].nota_fluencia}★ (1 aula registrada)`;
+                badgeEvolucao.classList.remove("hidden");
+            } else {
+                badgeEvolucao.classList.add("hidden");
+            }
+        }
+
+        container.innerHTML = "";
+        if (lista.length === 0) {
+            container.innerHTML = `<p class="text-xs text-darkSlate/45 py-3 text-center">Nenhum relatório pós-aula salvo ainda.</p>`;
+            return;
+        }
+
+        lista.forEach((rel) => {
+            const dataFmt = rel.data_aula ? rel.data_aula.split("-").reverse().join("/") : new Date(rel.criado_em).toLocaleDateString("pt-BR");
+            const estrelas = rel.nota_fluencia ? "★".repeat(rel.nota_fluencia) + "☆".repeat(5 - rel.nota_fluencia) : "";
+
+            const item = document.createElement("div");
+            item.className = "bg-alabaster/70 border border-softSand rounded-2xl p-3.5 space-y-1.5 text-xs";
+            item.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="font-black text-deepBlue">${esc(dataFmt)}</span>
+                        ${estrelas ? `<span class="text-terracotta font-bold tracking-wider">${esc(estrelas)}</span>` : ""}
+                    </div>
+                    <button type="button" class="btn-del-relatorio text-rose-500 hover:text-rose-700 p-1" title="Excluir registro">
+                        <i class="ph ph-trash text-sm"></i>
+                    </button>
+                </div>
+                ${rel.conquistas ? `<p class="text-emerald-800"><strong class="uppercase text-[10px]">Conquistas:</strong> ${esc(rel.conquistas)}</p>` : ""}
+                ${rel.pontos_ajuste ? `<p class="text-amber-800"><strong class="uppercase text-[10px]">Ajustes:</strong> ${esc(rel.pontos_ajuste)}</p>` : ""}
+                ${rel.texto ? `<p class="text-darkSlate/75 italic">${esc(rel.texto)}</p>` : ""}
+            `;
+
+            item.querySelector(".btn-del-relatorio")?.addEventListener("click", async () => {
+                const { error: delErr } = await falaDb.from("anotacoes_professor").delete().eq("id", rel.id);
+                if (!delErr) {
+                    FalaCore.mostrarToast("Registro removido.");
+                    await carregarRelatoriosEvolucaoPrivada(alunoId);
+                }
+            });
+            container.appendChild(item);
+        });
+    }
+
+    async function salvarRelatorioPosAula(event) {
+        event.preventDefault();
+        if (!alunoSelecionadoDiario) return;
+        const btn = document.getElementById("btn-salvar-relatorio-aula");
+        if (btn.disabled) return;
+
+        const dataAula = document.getElementById("diario-data-aula").value || new Date().toISOString().slice(0, 10);
+        const nota = parseInt(document.getElementById("diario-nota-fluencia").value, 10) || 3;
+        const conquistas = FalaCore.limparTextoMultilinha(document.getElementById("diario-conquistas").value, 2000) || null;
+        const ajustes = FalaCore.limparTextoMultilinha(document.getElementById("diario-pontos-ajuste").value, 2000) || null;
+        const obs = FalaCore.limparTextoLinhaUnica(document.getElementById("diario-obs-aula").value, 2000) || null;
+
+        if (!conquistas && !ajustes && !obs) {
+            FalaCore.mostrarToast("Preencha pelo menos um campo do relatório (Conquistas, Ajustes ou Observação).", "aviso");
+            return;
+        }
+
+        btn.disabled = true;
+        try {
+            const { error } = await falaDb.from("anotacoes_professor").insert([{
+                aluno_id: alunoSelecionadoDiario.id,
+                data_aula: dataAula,
+                nota_fluencia: Math.min(5, Math.max(1, nota)),
+                conquistas,
+                pontos_ajuste: ajustes,
+                texto: obs
+            }]);
+            if (error) throw error;
+
+            FalaCore.mostrarToast("Relatório pós-aula salvo no seu histórico privado!");
+            document.getElementById("diario-conquistas").value = "";
+            document.getElementById("diario-pontos-ajuste").value = "";
+            document.getElementById("diario-obs-aula").value = "";
+            await carregarRelatoriosEvolucaoPrivada(alunoSelecionadoDiario.id);
+        } catch {
+            FalaCore.mostrarToast("Erro ao salvar relatório da aula.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
     }
 
     function fecharModalDiario() {

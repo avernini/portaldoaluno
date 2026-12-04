@@ -714,13 +714,13 @@
         </div>
     </div>
 
-    <!-- MODAL 3: PRONTUÁRIO E DIÁRIO DE CLASSE -->
+    <!-- MODAL 3: PRONTUÁRIO, RELATÓRIO PÓS-AULA E EVOLUÇÃO (100% PRIVADO DO PROFESSOR) -->
     <div id="modal-diario-aluno" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-5 text-darkSlate shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-5 text-darkSlate shadow-2xl max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-softSand pb-3">
                 <div>
-                    <h3 id="titulo-modal-diario" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Diário &amp; Prontuário</h3>
-                    <p class="text-[11px] text-darkSlate/60 font-medium">Anotações privadas do professor (invisíveis para o aluno)</p>
+                    <h3 id="titulo-modal-diario" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Diário &amp; Evolução</h3>
+                    <p class="text-[11px] text-darkSlate/60 font-medium">100% privado do professor — o aluno nunca tem acesso a estas anotações.</p>
                 </div>
                 <span id="badge-nivel-diario" class="bg-deepBlue text-white text-[10px] font-black px-2.5 py-1 rounded-lg uppercase">A1</span>
             </div>
@@ -732,28 +732,87 @@
                 <p id="diag-frustracao" class="text-darkSlate/75 italic leading-relaxed"></p>
             </div>
 
-            <div class="space-y-3">
-                <div>
-                    <label class="text-[10px] font-bold uppercase text-darkSlate/70 block mb-1">Notas Pedagógicas Privadas</label>
-                    <textarea id="diario-notas-aluno" rows="4" maxlength="10000" placeholder="Registre vocabulário trabalhado, pontos de atenção fonética e próximos passos..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 focus:outline-none focus:border-deepBlue resize-none"></textarea>
+            <!-- Registro Rápido de Frequência -->
+            <div class="bg-alabaster/60 border border-softSand rounded-2xl p-4 space-y-3">
+                <p class="text-[10px] font-black uppercase text-deepBlue tracking-wider">Registro Rápido de Frequência</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" id="btn-presenca-sim" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph ph-check-bold"></i> +1 Aula Concluída
+                    </button>
+                    <button type="button" id="btn-presenca-falta" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
+                        <i class="ph ph-x-bold"></i> Registrar Falta
+                    </button>
+                </div>
+            </div>
+
+            <!-- Novo Relatório Pós-Aula (salvo por data em anotacoes_professor) -->
+            <form id="form-relatorio-pos-aula" class="border border-softSand rounded-2xl p-4 space-y-3 bg-white">
+                <div class="flex items-center justify-between">
+                    <p class="text-[10px] font-black uppercase text-terracotta tracking-wider flex items-center gap-1.5">
+                        <i class="ph ph-chart-line-up-bold text-sm"></i> Novo Relatório Pós-Aula (Base de Evolução)
+                    </p>
                 </div>
 
-                <div class="bg-alabaster/60 border border-softSand rounded-2xl p-4 space-y-3">
-                    <p class="text-[10px] font-black uppercase text-deepBlue tracking-wider">Registro Rápido de Frequência</p>
-                    <div class="grid grid-cols-2 gap-3">
-                        <button type="button" id="btn-presenca-sim" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
-                            <i class="ph ph-check-bold"></i> +1 Aula Concluída
-                        </button>
-                        <button type="button" id="btn-presenca-falta" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black py-2.5 px-3 rounded-xl uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors">
-                            <i class="ph ph-x-bold"></i> Registrar Falta
-                        </button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Data da Aula</label>
+                        <input type="date" id="diario-data-aula" required class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2 text-deepBlue font-semibold">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Termômetro de Fluência (1 a 5)</label>
+                        <select id="diario-nota-fluencia" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2 font-bold text-deepBlue">
+                            <option value="5">5 ★ — Muito seguro e fluido</option>
+                            <option value="4">4 ★ — Boa fluência, pequenos ajustes</option>
+                            <option value="3" selected>3 ★ — Comunicou bem, com pausas</option>
+                            <option value="2">2 ★ — Travou em alguns momentos</option>
+                            <option value="1">1 ★ — Muita dificuldade / início</option>
+                        </select>
                     </div>
                 </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-emerald-700 block">Conquistas / O que dominou</label>
+                        <textarea id="diario-conquistas" rows="2" maxlength="2000" placeholder="Ex: Usou 'used to' sem traduzir..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-2.5 resize-none"></textarea>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-amber-700 block">Pontos de Ajuste / Próximo Foco</label>
+                        <textarea id="diario-pontos-ajuste" rows="2" maxlength="2000" placeholder="Ex: Pronúncia de '-ed', preposições..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-2.5 resize-none"></textarea>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Observação Livre (Opcional)</label>
+                    <input type="text" id="diario-obs-aula" maxlength="2000" placeholder="Contexto extra sobre o ritmo da aula..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2">
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="submit" id="btn-salvar-relatorio-aula" class="bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-[10px] px-4 py-2.5 rounded-xl uppercase tracking-wider">
+                        Salvar Relatório da Aula
+                    </button>
+                </div>
+            </form>
+
+            <!-- Linha do Tempo Privada de Evolução -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <p class="text-[10px] font-black uppercase text-deepBlue tracking-wider">Linha do Tempo de Evolução (Privado)</p>
+                    <span id="badge-evolucao-resumo" class="hidden text-[10px] font-black bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full"></span>
+                </div>
+                <div id="lista-evolucao-privada" class="space-y-2.5 max-h-56 overflow-y-auto scrollbar-thin pr-1">
+                    <p class="text-xs text-darkSlate/45 py-3 text-center">Nenhum relatório pós-aula salvo ainda.</p>
+                </div>
+            </div>
+
+            <!-- Anotação Fixa Geral -->
+            <div class="space-y-1.5 pt-2 border-t border-softSand">
+                <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Resumo Fixo Geral do Aluno (Prontuário)</label>
+                <textarea id="diario-notas-aluno" rows="2" maxlength="10000" placeholder="Anotação fixa geral sobre o perfil do aluno..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3 focus:outline-none focus:border-deepBlue resize-none"></textarea>
             </div>
 
             <div class="flex gap-3 pt-1">
                 <button type="button" id="btn-fechar-modal-diario" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Fechar</button>
-                <button type="button" id="btn-salvar-notas-diario" class="flex-1 bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Salvar Prontuário</button>
+                <button type="button" id="btn-salvar-notas-diario" class="flex-1 bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Salvar Resumo Fixo</button>
             </div>
         </div>
     </div>
