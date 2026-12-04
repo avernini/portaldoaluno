@@ -76,7 +76,8 @@
                 carregarCreditosEProgramacao(),
                 carregarHistoricoAulas(),
                 carregarLaboratorioFala(),
-                carregarMensagensChat()
+                carregarMensagensChat(),
+                carregarResumoFinanceiroAluno()
             ]);
 
             inicializarRealtimeAluno();
@@ -161,6 +162,7 @@
 
         // Modal de Meus Dados Cadastrais
         document.getElementById("btn-abrir-modal-dados")?.addEventListener("click", abrirModalDadosAluno);
+        document.getElementById("btn-admin-editar-dados")?.addEventListener("click", abrirModalDadosAluno);
         document.getElementById("btn-fechar-modal-dados")?.addEventListener("click", fecharModalDadosAluno);
         document.getElementById("btn-cancelar-dados")?.addEventListener("click", fecharModalDadosAluno);
         document.getElementById("dados-whatsapp")?.addEventListener("input", function () {
@@ -263,6 +265,8 @@
         document.getElementById("kpi-aulas-restantes").textContent = restantes > 0
             ? `Restam ${restantes} encontro(s) neste ciclo.`
             : "Ciclo atual concluído! Fale com seu professor sobre a renovação.";
+
+        renderDadosAdministrativo();
     }
 
     // =========================================================================
@@ -932,7 +936,7 @@
     // =========================================================================
     function alternarAbaAluno(abaAlvo) {
         abaAtual = abaAlvo;
-        const abas = ["inicio", "aulas", "laboratorio", "chat"];
+        const abas = ["inicio", "aulas", "laboratorio", "chat", "administrativo"];
 
         abas.forEach((aba) => {
             const el = document.getElementById(`aba-${aba}`);
@@ -1463,5 +1467,84 @@
             btn.disabled = false;
             btn.textContent = "Salvar Dados";
         }
+    }
+
+    async function carregarResumoFinanceiroAluno() {
+        try {
+            const { data, error } = await falaDb.rpc("meu_resumo_financeiro");
+            if (error || !data) return;
+
+            const status = String(data.status_financeiro || "Pendente");
+            const valor = Number(data.valor_mensalidade) || 0;
+            const dia = Number(data.dia_vencimento) || 10;
+
+            const badgeStatus = document.getElementById("admin-status-financeiro");
+            if (badgeStatus) {
+                badgeStatus.textContent = status;
+                const mapaCores = {
+                    "Pago": "bg-emerald-50 text-emerald-700 border-emerald-200",
+                    "Isento": "bg-blue-50 text-blue-700 border-blue-200",
+                    "Pendente": "bg-amber-50 text-amber-800 border-amber-200",
+                    "Atrasado": "bg-rose-50 text-rose-700 border-rose-200"
+                };
+                badgeStatus.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase border ${mapaCores[status] || "bg-slate-100 text-slate-700 border-slate-200"}`;
+            }
+
+            const valorEl = document.getElementById("admin-valor-mensalidade");
+            if (valorEl) {
+                valorEl.textContent = valor > 0
+                    ? valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+                    : "A definir";
+            }
+
+            const diaEl = document.getElementById("admin-dia-vencimento");
+            if (diaEl) {
+                diaEl.textContent = `Todo dia ${String(dia).padStart(2, "0")}`;
+            }
+        } catch {
+            // Mantém valores padrão se falhar
+        }
+    }
+
+    function renderDadosAdministrativo() {
+        if (!perfilAluno) return;
+        const concluidas = Math.max(0, Number(perfilAluno.aulas_concluidas) || 0);
+        const total = Math.max(1, Number(perfilAluno.total_aulas_contrato) || 24);
+        const horario = FalaCore.limparTextoLinhaUnica(perfilAluno.horario_fixo || "Agenda em definição", 100);
+
+        const resumoContrato = document.getElementById("admin-resumo-contrato");
+        if (resumoContrato) {
+            resumoContrato.textContent = `Horário fixo: ${horario} • Progresso: ${concluidas} de ${total} aulas realizadas.`;
+        }
+
+        const containerContrato = document.getElementById("admin-container-contrato");
+        if (containerContrato) {
+            containerContrato.innerHTML = "";
+            const linkContrato = FalaCore.validarUrlHttps(perfilAluno.link_contrato, 1000);
+            if (linkContrato) {
+                const a = document.createElement("a");
+                a.href = linkContrato;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.className = "inline-flex items-center gap-2 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs px-5 py-3 rounded-2xl uppercase tracking-wider shadow-sm transition-colors";
+                a.innerHTML = `<i class="ph ph-file-text-bold text-base"></i> Acessar Contrato`;
+                containerContrato.appendChild(a);
+            } else {
+                const span = document.createElement("span");
+                span.className = "inline-flex items-center gap-1.5 text-xs font-semibold text-darkSlate/50 bg-alabaster border border-softSand px-4 py-2.5 rounded-xl";
+                span.textContent = "Contrato não anexado ainda";
+                containerContrato.appendChild(span);
+            }
+        }
+
+        const setText = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val || "—";
+        };
+        setText("admin-dado-nome", perfilAluno.nome);
+        setText("admin-dado-email", perfilAluno.email);
+        setText("admin-dado-whatsapp", perfilAluno.whatsapp);
+        setText("admin-dado-profissao", perfilAluno.profissao);
+        setText("admin-dado-objetivo", perfilAluno.objetivo);
     }
 })();

@@ -151,6 +151,12 @@
                     </div>
                     <span id="badge-msg-professor" class="hidden w-2.5 h-2.5 rounded-full bg-terracotta"></span>
                 </button>
+                <button type="button" data-aba="administrativo" id="btn-aluno-administrativo" class="nav-btn-aluno w-full flex items-center justify-between hover:bg-sidebarActive/30 px-4 py-3 rounded-xl font-medium transition-all text-slate-300 hover:text-white text-left text-sm group">
+                    <div class="flex items-center gap-3.5">
+                        <i class="ph ph-wallet text-xl text-slate-400 group-hover:text-white transition-colors nav-icon"></i>
+                        <span>Administrativo</span>
+                    </div>
+                </button>
             </nav>
 
             <div class="pt-4 px-2 space-y-1 border-t border-slate-800/60">
@@ -337,6 +343,83 @@
                 </div>
             </div>
 
+            <!-- 5. ABA ADMINISTRATIVO (FINANCEIRO, CONTRATO & DADOS CADASTRAIS) -->
+            <div id="aba-administrativo" class="hidden space-y-8 max-w-5xl">
+                <div class="border-b border-softSand pb-4">
+                    <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Administrativo &amp; Financeiro</h1>
+                    <p class="text-sm font-medium text-darkSlate/70 mt-1">Consulte sua situação financeira, acesse seu contrato e atualize seus dados cadastrais.</p>
+                </div>
+
+                <!-- Resumo Financeiro -->
+                <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white border border-softSand rounded-3xl p-5 shadow-xs space-y-2">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-darkSlate/50">Status Financeiro</p>
+                        <div>
+                            <span id="admin-status-financeiro" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase border bg-slate-100 text-slate-700 border-slate-200">Carregando...</span>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-softSand rounded-3xl p-5 shadow-xs space-y-1.5">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-darkSlate/50">Mensalidade</p>
+                        <p id="admin-valor-mensalidade" class="font-montserrat text-2xl font-black text-deepBlue">R$ 0,00</p>
+                    </div>
+                    <div class="bg-white border border-softSand rounded-3xl p-5 shadow-xs space-y-1.5">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-darkSlate/50">Dia de Vencimento</p>
+                        <p id="admin-dia-vencimento" class="font-montserrat text-2xl font-black text-deepBlue">Dia 10</p>
+                    </div>
+                </section>
+
+                <!-- Contrato e Ciclo -->
+                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-file-text-bold text-lg text-terracotta"></i> Contrato &amp; Plano de Aulas
+                        </h2>
+                        <p id="admin-resumo-contrato" class="text-xs text-darkSlate/65">Carregando informações do seu contrato...</p>
+                    </div>
+                    <div id="admin-container-contrato" class="shrink-0">
+                        <!-- Renderizado via JS -->
+                    </div>
+                </section>
+
+                <!-- Dados Cadastrais -->
+                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-softSand pb-4">
+                        <div>
+                            <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                                <i class="ph ph-user-gear-bold text-lg text-terracotta"></i> Meus Dados Cadastrais
+                            </h2>
+                            <p class="text-[11px] text-darkSlate/60">Mantenha seu WhatsApp e informações de perfil atualizados.</p>
+                        </div>
+                        <button type="button" id="btn-admin-editar-dados" class="self-start sm:self-center bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] px-4 py-2.5 rounded-xl uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+                            <i class="ph ph-pencil-simple-bold text-sm text-terracotta"></i> Editar Dados
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <div class="bg-alabaster/60 border border-softSand rounded-2xl p-3.5 space-y-0.5">
+                            <span class="text-[10px] font-bold uppercase text-darkSlate/50">Nome Completo</span>
+                            <p id="admin-dado-nome" class="font-bold text-deepBlue">—</p>
+                        </div>
+                        <div class="bg-alabaster/60 border border-softSand rounded-2xl p-3.5 space-y-0.5">
+                            <span class="text-[10px] font-bold uppercase text-darkSlate/50">E-mail de Acesso</span>
+                            <p id="admin-dado-email" class="font-bold text-deepBlue truncate">—</p>
+                        </div>
+                        <div class="bg-alabaster/60 border border-softSand rounded-2xl p-3.5 space-y-0.5">
+                            <span class="text-[10px] font-bold uppercase text-darkSlate/50">WhatsApp</span>
+                            <p id="admin-dado-whatsapp" class="font-bold text-deepBlue">—</p>
+                        </div>
+                        <div class="bg-alabaster/60 border border-softSand rounded-2xl p-3.5 space-y-0.5">
+                            <span class="text-[10px] font-bold uppercase text-darkSlate/50">Profissão / Cargo</span>
+                            <p id="admin-dado-profissao" class="font-bold text-deepBlue">—</p>
+                        </div>
+                        <div class="bg-alabaster/60 border border-softSand rounded-2xl p-3.5 space-y-0.5 sm:col-span-2">
+                            <span class="text-[10px] font-bold uppercase text-darkSlate/50">Principal Objetivo</span>
+                            <p id="admin-dado-objetivo" class="font-bold text-deepBlue">—</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
         </main>
     </div>
 
@@ -363,6 +446,10 @@
                 <span id="badge-mobile-chat" class="hidden absolute -top-0.5 -right-1.5 w-2.5 h-2.5 rounded-full bg-terracotta ring-2 ring-deepBlue"></span>
             </div>
             <span class="text-[10px] font-semibold tracking-wide">Chat</span>
+        </button>
+        <button type="button" data-aba="administrativo" id="btn-mobile-administrativo" class="nav-btn-mobile flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-softSand/65 hover:text-white transition-colors">
+            <i class="ph ph-wallet text-xl mobile-nav-icon"></i>
+            <span class="text-[10px] font-semibold tracking-wide">Admin</span>
         </button>
     </nav>
 
