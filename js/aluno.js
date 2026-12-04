@@ -10,6 +10,10 @@
 
     let perfilAluno = null;
     let docenteResponsavel = null;
+    let linkAgendamentoDocente = null;
+    let saldoCreditosAluno = { mensal: 1, extras: 0, saldo: 1 };
+    let cacheProgramacaoAulas = [];
+    let aulaParaReagendar = null;
     let cacheAulasMateriais = [];
     let cacheTarefas = [];
     let cacheEntregas = [];
@@ -40,7 +44,7 @@
 
             const { data: perfil, error: perfilError } = await falaDb
                 .from("perfis")
-                .select("id, email, tipo_usuario, nome, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, aulas_concluidas, total_aulas_contrato, objetivo, status")
+                .select("id, email, tipo_usuario, nome, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, link_contrato, aulas_concluidas, total_aulas_contrato, objetivo, status")
                 .eq("id", session.user.id)
                 .maybeSingle();
 
@@ -67,6 +71,7 @@
 
             await Promise.all([
                 carregarDocenteResponsavel(),
+                carregarCreditosEProgramacao(),
                 carregarHistoricoAulas(),
                 carregarLaboratorioFala(),
                 carregarMensagensChat()
@@ -121,6 +126,12 @@
         document.getElementById("input-foto-perfil")?.addEventListener("change", gerenciarSelecaoFotoPerfil);
         document.getElementById("btn-salvar-foto")?.addEventListener("click", salvarFotoPerfil);
         document.getElementById("btn-remover-foto")?.addEventListener("click", removerFotoPerfil);
+
+        // Modal de Reagendamento (Regra 3h)
+        document.getElementById("btn-fechar-modal-reagendar")?.addEventListener("click", fecharModalReagendar);
+        document.getElementById("btn-cancelar-reagendar")?.addEventListener("click", fecharModalReagendar);
+        document.getElementById("btn-concluir-modal-reagendar")?.addEventListener("click", fecharModalReagendar);
+        document.getElementById("btn-confirmar-reagendar")?.addEventListener("click", confirmarReagendamento3h);
     }
 
     // =========================================================================
@@ -159,7 +170,9 @@
 
         const containerSala = document.getElementById("container-botao-sala");
         const linkSala = FalaCore.validarUrlHttps(perfilAluno.link_aula, 500);
+        const linkContrato = FalaCore.validarUrlHttps(perfilAluno.link_contrato, 1000);
         containerSala.innerHTML = "";
+        containerSala.className = "pt-2 flex flex-wrap items-center gap-3";
 
         if (linkSala) {
             const a = document.createElement("a");
@@ -174,6 +187,16 @@
             aviso.className = "inline-flex items-center gap-2 bg-white/10 text-softSand/80 text-xs font-semibold px-4 py-3 rounded-xl";
             aviso.innerHTML = `<i class="ph ph-clock text-base text-terracotta"></i> O link da sua sala será disponibilizado pelo professor em breve.`;
             containerSala.appendChild(aviso);
+        }
+
+        if (linkContrato) {
+            const btnContrato = document.createElement("a");
+            btnContrato.href = linkContrato;
+            btnContrato.target = "_blank";
+            btnContrato.rel = "noopener noreferrer";
+            btnContrato.className = "inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-alabaster border border-white/15 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
+            btnContrato.innerHTML = `<i class="ph ph-file-text-bold text-base text-terracotta"></i> Meu Contrato`;
+            containerSala.appendChild(btnContrato);
         }
 
         // Progresso do Pacote
@@ -1034,6 +1057,166 @@
             FalaCore.mostrarToast("Não foi possível remover a foto.", "erro");
         } finally {
             btn.disabled = false;
+        }
+    }
+
+    // =========================================================================
+    // 6. PROGRAMAÇÃO DE AULAS, CRÉDITOS (REGRA 3H) E GOOGLE CALENDAR
+    // =========================================================================
+    async function carregarCreditosEProgramacao() {
+        const [saldoRes, aulasRes, gcalRes] = await Promise.all([
+            falaDb.from("saldo_creditos").select("mensal, extras, saldo").eq("aluno_id", perfilAluno.id).maybeSingle(),
+            falaDb.from("aulas").select("*").eq("aluno_id", perfilAluno.id).order("data_hora", { ascending: true }),
+            falaDb.rpc("obter_link_agendamento_docente")
+        ]);
+
+        saldoCreditosAluno = saldoRes.data || { mensal: 1, extras: 0, saldo: 1 };
+        cacheProgramacaoAulas = aulasRes.data || [];
+        linkAgendamentoDocente = FalaCore.validarUrlHttps(gcalRes.data, 1000);
+
+        const totalSaldo = Number(saldoCreditosAluno.saldo) || 0;
+        const elSaldo = document.getElementById("kpi-saldo-creditos");
+        if (elSaldo) {
+            elSaldo.textContent = `${totalSaldo} disponível(is) (${saldoCreditosAluno.mensal || 0} mês + ${saldoCreditosAluno.extras || 0} extra)`;
+        }
+
+        const badgeProg = document.getElementById("badge-creditos-programacao");
+        if (badgeProg) {
+            badgeProg.textContent = `Créditos Disponíveis: ${totalSaldo}`;
+        }
+
+        // Se o aluno já tem alguma aula remarcada e o professor cadastrou o Google Calendar, exibe atalho rápido
+        const temRemarcada = cacheProgramacaoAulas.some((a) => a.status === "remarcada");
+        const btnGcal = document.getElementById("btn-abrir-gcal-reposicao");
+        if (btnGcal) {
+            if (linkAgendamentoDocente && (temRemarcada || totalSaldo > 0)) {
+                btnGcal.href = linkAgendamentoDocente;
+                btnGcal.classList.remove("hidden");
+            } else {
+                btnGcal.classList.add("hidden");
+            }
+        }
+
+        renderProgramacaoAulasAluno();
+    }
+
+    function renderProgramacaoAulasAluno() {
+        const container = document.getElementById("lista-programacao-aluno");
+        if (!container) return;
+        container.innerHTML = "";
+
+        if (cacheProgramacaoAulas.length === 0) {
+            container.innerHTML = `<p class="text-xs text-darkSlate/50 py-4 text-center">Sua programação datada aparecerá aqui assim que o professor gerar o ciclo mensal.</p>`;
+            return;
+        }
+
+        const agoraMs = Date.now();
+        const tresHorasMs = 3 * 60 * 60 * 1000;
+        const temCredito = (Number(saldoCreditosAluno.saldo) || 0) >= 1;
+
+        const mapaBadges = {
+            agendada: { txt: "Agendada", cls: "bg-blue-50 text-blue-700 border-blue-200" },
+            realizada: { txt: "Realizada", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+            falta: { txt: "Falta", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+            remarcada: { txt: "Remarcada", cls: "bg-purple-50 text-purple-700 border-purple-200" },
+            reposicao: { txt: "Reposição", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+            ferias_credito: { txt: "5ª Semana • Férias", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+            recesso_ferias: { txt: "Recesso / Férias", cls: "bg-amber-100 text-amber-900 border-amber-300" },
+            cancelada: { txt: "Cancelada", cls: "bg-slate-100 text-slate-600 border-slate-200" }
+        };
+
+        cacheProgramacaoAulas.forEach((aula) => {
+            const dt = new Date(aula.data_hora);
+            const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+            const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            const badge = mapaBadges[aula.status] || mapaBadges.agendada;
+
+            const faltaMais3h = (dt.getTime() - agoraMs) >= tresHorasMs;
+            const ehFuturaAgendada = aula.status === "agendada" && dt.getTime() > agoraMs;
+
+            const row = document.createElement("div");
+            row.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-softSand bg-alabaster/40";
+            row.innerHTML = `
+                <div class="flex items-center gap-3 flex-wrap">
+                    <span class="text-xs font-black text-deepBlue capitalize">${esc(dataFmt)} • ${esc(horaFmt)}</span>
+                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}">${esc(badge.txt)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    ${ehFuturaAgendada && faltaMais3h && temCredito
+                        ? `<button type="button" class="btn-reagendar-aula bg-white hover:bg-terracotta hover:text-white text-terracotta border border-terracotta/40 text-[10px] font-black px-3 py-1.5 rounded-xl uppercase transition-colors">Reagendar (-1 Crédito)</button>`
+                        : ehFuturaAgendada && !faltaMais3h
+                            ? `<span class="text-[10px] text-darkSlate/45 font-semibold">Menos de 3h (prazo encerrado)</span>`
+                            : ehFuturaAgendada && !temCredito
+                                ? `<span class="text-[10px] text-darkSlate/45 font-semibold">Sem créditos no mês</span>`
+                                : ""
+                    }
+                    ${aula.status === "remarcada" && linkAgendamentoDocente
+                        ? `<a href="${esc(linkAgendamentoDocente)}" target="_blank" rel="noopener noreferrer" class="bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase flex items-center gap-1"><i class="ph ph-calendar-plus-bold text-terracotta"></i> Agendar Reposição</a>`
+                        : ""
+                    }
+                </div>
+            `;
+
+            row.querySelector(".btn-reagendar-aula")?.addEventListener("click", () => abrirModalReagendar(aula, `${dataFmt} às ${horaFmt}`));
+            container.appendChild(row);
+        });
+    }
+
+    function abrirModalReagendar(aula, textoData) {
+        aulaParaReagendar = aula;
+        document.getElementById("subtitulo-reagendar-aula").textContent = textoData;
+        document.getElementById("input-motivo-reagendar").value = "";
+        document.getElementById("box-confirmacao-reagendar").classList.remove("hidden");
+        document.getElementById("box-sucesso-gcal").classList.add("hidden");
+        document.getElementById("modal-reagendar-aula").classList.remove("hidden");
+    }
+
+    function fecharModalReagendar() {
+        document.getElementById("modal-reagendar-aula").classList.add("hidden");
+        aulaParaReagendar = null;
+    }
+
+    async function confirmarReagendamento3h() {
+        if (!aulaParaReagendar) return;
+        const btn = document.getElementById("btn-confirmar-reagendar");
+        if (btn.disabled) return;
+
+        const motivo = FalaCore.limparTextoLinhaUnica(document.getElementById("input-motivo-reagendar").value, 300) || null;
+        btn.disabled = true;
+        btn.textContent = "PROCESSANDO...";
+
+        try {
+            const { data, error } = await falaDb.rpc("solicitar_reagendamento_aluno", {
+                p_aula_id: aulaParaReagendar.id,
+                p_motivo: motivo
+            });
+
+            if (error) {
+                throw new Error(error.message || "Não foi possível reagendar.");
+            }
+
+            document.getElementById("box-confirmacao-reagendar").classList.add("hidden");
+            document.getElementById("box-sucesso-gcal").classList.remove("hidden");
+
+            const gcalUrl = FalaCore.validarUrlHttps(data?.link_agendamento || linkAgendamentoDocente, 1000);
+            const linkEl = document.getElementById("link-gcal-pos-confirmacao");
+            const avisoSem = document.getElementById("aviso-sem-gcal");
+
+            if (gcalUrl) {
+                linkEl.href = gcalUrl;
+                linkEl.classList.remove("hidden");
+                avisoSem.classList.add("hidden");
+            } else {
+                linkEl.classList.add("hidden");
+                avisoSem.classList.remove("hidden");
+            }
+
+            await carregarCreditosEProgramacao();
+        } catch (err) {
+            FalaCore.mostrarToast(err.message || "Não foi possível reagendar esta aula.", "erro");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Confirmar (-1 Crédito)";
         }
     }
 })();

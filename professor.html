@@ -243,6 +243,94 @@
                     <span class="bg-deepBlue text-white text-[10px] font-black px-3.5 py-2 rounded-xl uppercase tracking-widest self-start">Seg a Sex • Método FALA</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-5 gap-4" id="grid-agenda-semanal"></div>
+
+                <!-- INTEGRAÇÃO GOOGLE CALENDAR PARA REPOSIÇÕES -->
+                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                                <i class="ph ph-calendar-plus text-base text-terracotta"></i> Link de Agendamento Google Calendar (Reposições)
+                            </h2>
+                            <p class="text-[11px] text-darkSlate/60">Cole o link da sua Agenda de Horários do Google Calendar. Ele é liberado ao aluno após usar um crédito (>= 3h de antecedência).</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="url" id="input-link-agendamento-docente" maxlength="1000" placeholder="https://calendar.app.google/..." class="flex-1 text-xs bg-alabaster border border-softSand rounded-xl px-4 py-3 text-deepBlue font-medium focus:outline-none focus:border-terracotta">
+                        <button type="button" id="btn-salvar-link-agendamento" class="bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs px-5 py-3 rounded-xl uppercase tracking-wider shrink-0">
+                            Salvar Agenda
+                        </button>
+                    </div>
+                </section>
+
+                <!-- PROGRAMAÇÃO DE AULAS (4 SEMANAS / MÊS) + BANCO DE FÉRIAS -->
+                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-softSand pb-4">
+                        <div>
+                            <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                                <i class="ph ph-calendar-dots text-lg text-terracotta"></i> Programação de Aulas &amp; Banco de Férias (4 Semanas/Mês)
+                            </h2>
+                            <p class="text-[11px] text-darkSlate/65 mt-0.5">Meses com 5 semanas reservam automaticamente a 5ª ocorrência no Banco de Férias para abater no seu recesso.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                        <div class="sm:col-span-2 space-y-1">
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Aluno</label>
+                            <select id="select-aluno-programacao" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 font-semibold text-deepBlue">
+                                <option value="">Selecione o aluno...</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">A partir de</label>
+                            <input type="date" id="prog-data-inicio" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-deepBlue">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Meses a gerar</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="prog-meses" min="1" max="12" value="3" class="w-20 text-center text-xs font-bold bg-alabaster border border-softSand rounded-xl px-2 py-2.5 text-deepBlue">
+                                <button type="button" id="btn-gerar-programacao" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-[10px] px-3 py-2.5 rounded-xl uppercase tracking-wider">
+                                    Gerar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resumo Banco de Férias do Aluno -->
+                    <div id="resumo-banco-ferias-prof" class="hidden grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="bg-alabaster/70 border border-softSand rounded-2xl p-3">
+                            <p class="text-[9px] font-bold uppercase text-darkSlate/55">Aulas Agendadas</p>
+                            <p id="prog-kpi-agendadas" class="font-montserrat text-xl font-black text-deepBlue">0</p>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+                            <p class="text-[9px] font-bold uppercase text-amber-800">5ª Semana (Gerado)</p>
+                            <p id="prog-kpi-ferias-gerado" class="font-montserrat text-xl font-black text-amber-700">0</p>
+                        </div>
+                        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3">
+                            <p class="text-[9px] font-bold uppercase text-indigo-800">Recessos Abatidos</p>
+                            <p id="prog-kpi-ferias-usado" class="font-montserrat text-xl font-black text-indigo-700">0</p>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                            <p class="text-[9px] font-bold uppercase text-emerald-800">Saldo de Férias</p>
+                            <p id="prog-kpi-ferias-saldo" class="font-montserrat text-xl font-black text-emerald-700">0</p>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-softSand rounded-2xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-alabaster/60 text-[10px] font-black text-deepBlue uppercase tracking-wider border-b border-softSand">
+                                    <th class="p-3.5">Data &amp; Hora</th>
+                                    <th class="p-3.5">Regra</th>
+                                    <th class="p-3.5">Status</th>
+                                    <th class="p-3.5 text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-programacao-aulas" class="text-xs divide-y divide-softSand/60 font-medium">
+                                <tr><td colspan="4" class="p-6 text-center text-darkSlate/45">Selecione um aluno acima para ver ou gerar a programação de aulas.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
 
             <!-- 3. ABA GESTÃO DE ALUNOS & CONVITES -->
@@ -649,6 +737,39 @@
             </button>
         </div>
         <iframe id="iframe-preview-html" sandbox="allow-scripts allow-modals" referrerpolicy="no-referrer" class="w-full flex-1 bg-white border-0" title="Visualizador seguro de aula HTML"></iframe>
+    </div>
+
+    <!-- MODAL 5: CONCEDER CRÉDITO EXTRA AO ALUNO -->
+    <div id="modal-dar-credito" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 text-darkSlate shadow-2xl">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Conceder Crédito de Reposição</h3>
+                    <p id="subtitulo-modal-credito" class="text-xs text-darkSlate/60 mt-0.5"></p>
+                </div>
+                <button type="button" id="btn-fechar-modal-credito" class="text-darkSlate/40 hover:text-darkSlate p-1"><i class="ph ph-x-bold text-lg"></i></button>
+            </div>
+            <form id="form-dar-credito" class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Quantidade</label>
+                        <input type="number" id="credito-quantidade" min="1" max="20" value="1" required class="w-full text-xs font-bold bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-deepBlue">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Validade (dias)</label>
+                        <input type="number" id="credito-validade" min="1" max="365" value="60" required class="w-full text-xs font-bold bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-deepBlue">
+                    </div>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Motivo / Observação</label>
+                    <input type="text" id="credito-motivo" maxlength="200" placeholder="Ex: Cortesia / Reposição especial" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
+                </div>
+                <div class="flex gap-3 pt-1">
+                    <button type="button" id="btn-cancelar-credito" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Cancelar</button>
+                    <button type="submit" id="btn-confirmar-credito" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Conceder Crédito</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>

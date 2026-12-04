@@ -17,6 +17,7 @@
     let idAlunoAtivoChat = null;
     let entregaSelecionadaModal = null;
     let alunoSelecionadoDiario = null;
+    let alunoSelecionadoCredito = null;
 
     let modoEntradaHtml = "arquivo"; // 'arquivo' | 'codigo'
     let conteudoHtmlArquivoCarregado = "";
@@ -40,6 +41,10 @@
         if (inputDataAula) {
             inputDataAula.value = new Date().toISOString().slice(0, 10);
         }
+        const inputProgInicio = document.getElementById("prog-data-inicio");
+        if (inputProgInicio) {
+            inputProgInicio.value = new Date().toISOString().slice(0, 10);
+        }
 
         try {
             const { data: { session }, error: sessionError } = await falaDb.auth.getSession();
@@ -50,7 +55,7 @@
 
             const { data: perfil, error: perfilError } = await falaDb
                 .from("perfis")
-                .select("id, tipo_usuario, nome, avatar_url, status")
+                .select("id, tipo_usuario, nome, avatar_url, status, link_agendamento")
                 .eq("id", session.user.id)
                 .maybeSingle();
 
@@ -61,6 +66,11 @@
 
             idProfessorLogado = session.user.id;
             document.getElementById("app-body").classList.remove("hidden");
+
+            const inputLinkAgenda = document.getElementById("input-link-agendamento-docente");
+            if (inputLinkAgenda && perfil.link_agendamento) {
+                inputLinkAgenda.value = perfil.link_agendamento;
+            }
 
             const nomeBase = FalaCore.limparTextoLinhaUnica(
                 perfil.nome || session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Docente",
@@ -172,6 +182,14 @@
 
         // Chat Realtime
         document.getElementById("form-envio-chat-docente")?.addEventListener("submit", enviarMensagemDocente);
+
+        // Google Calendar + Programação 4 Semanas + Créditos
+        document.getElementById("btn-salvar-link-agendamento")?.addEventListener("click", salvarLinkAgendamentoDocente);
+        document.getElementById("select-aluno-programacao")?.addEventListener("change", carregarProgramacaoAluno);
+        document.getElementById("btn-gerar-programacao")?.addEventListener("click", gerarProgramacao4Semanas);
+        document.getElementById("btn-fechar-modal-credito")?.addEventListener("click", fecharModalCredito);
+        document.getElementById("btn-cancelar-credito")?.addEventListener("click", fecharModalCredito);
+        document.getElementById("form-dar-credito")?.addEventListener("submit", concederCreditoExtraAluno);
     }
 
     // =========================================================================
@@ -187,25 +205,31 @@
     }
 
     async function carregarAlunosEConvites() {
-        const [perfisRes, gestaoRes, convitesRes] = await Promise.all([
+        const [perfisRes, gestaoRes, convitesRes, creditosRes] = await Promise.all([
             falaDb.from("perfis").select("*").eq("tipo_usuario", "aluno").order("nome", { ascending: true }),
             falaDb.from("gestao_alunos").select("*"),
-            falaDb.from("convites").select("*").eq("papel", "aluno").order("criado_em", { ascending: false })
+            falaDb.from("convites").select("*").eq("papel", "aluno").order("criado_em", { ascending: false }),
+            falaDb.from("saldo_creditos").select("aluno_id, mensal, extras, saldo")
         ]);
 
         const perfis = perfisRes.data || [];
         const mapaGestao = new Map((gestaoRes.data || []).map((g) => [g.aluno_id, g]));
+        const mapaCreditos = new Map((creditosRes.data || []).map((c) => [c.aluno_id, c]));
         const emailsComPerfil = new Set(perfis.map((p) => (p.email || "").toLowerCase()));
 
         cacheAlunos = perfis.map((p) => {
             const g = mapaGestao.get(p.id) || {};
+            const cr = mapaCreditos.get(p.id) || { mensal: 1, extras: 0, saldo: 1 };
             return {
                 ...p,
                 valor_mensalidade: Number(g.valor_mensalidade) || 0,
                 dia_vencimento: Number(g.dia_vencimento) || 10,
                 status_financeiro: g.status_financeiro || "Pendente",
                 faltas_seguidas: Number(g.faltas_seguidas) || 0,
-                notas_pedagogicas: g.notas_pedagogicas || ""
+                notas_pedagogicas: g.notas_pedagogicas || "",
+                saldo_creditos: Number(cr.saldo) || 0,
+                creditos_mensal: Number(cr.mensal) || 0,
+                creditos_extras: Number(cr.extras) || 0
             };
         });
 
@@ -582,6 +606,22 @@
                     <input type="url" data-campo="link" maxlength="500" value="${esc(aluno.link_aula || "")}" placeholder="https://meet.google.com/..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2">
                 </div>
 
+                <div class="space-y-1">
+                    <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Link do Contrato (Google Drive)</label>
+                    <input type="url" data-campo="contrato" maxlength="1000" value="${esc(aluno.link_contrato || "")}" placeholder="https://drive.google.com/..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3 py-2">
+                </div>
+
+                <div class="flex items-center justify-between bg-alabaster/70 border border-softSand rounded-xl px-3 py-2">
+                    <div class="text-[10px]">
+                        <span class="font-bold uppercase text-darkSlate/60 block">Créditos Reagendamento</span>
+                        <span class="font-black text-deepBlue text-xs">${Number(aluno.saldo_creditos) || 0} disponível(is)</span>
+                        <span class="text-[9px] text-darkSlate/50">(${aluno.creditos_mensal || 0} mês + ${aluno.creditos_extras || 0} extra)</span>
+                    </div>
+                    <button type="button" class="btn-dar-credito bg-terracotta/15 hover:bg-terracotta text-terracotta hover:text-white text-[10px] font-black px-2.5 py-1.5 rounded-lg uppercase transition-colors">
+                        + Crédito
+                    </button>
+                </div>
+
                 <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1">
                         <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Aulas Concluídas</label>
@@ -603,6 +643,7 @@
                 </div>
             `;
 
+            card.querySelector(".btn-dar-credito")?.addEventListener("click", () => abrirModalCredito(aluno));
             card.querySelector(".btn-prontuario")?.addEventListener("click", () => abrirModalDiario(id));
             card.querySelector(".btn-salvar-ficha")?.addEventListener("click", (ev) => salvarFichaAluno(id, card, ev.currentTarget));
             container.appendChild(card);
@@ -617,11 +658,17 @@
         const horario = FalaCore.limparTextoLinhaUnica(cardEl.querySelector('[data-campo="horario"]').value, 100) || null;
         const linkRaw = cardEl.querySelector('[data-campo="link"]').value.trim();
         const link = linkRaw ? FalaCore.validarUrlHttps(linkRaw, 500) : null;
+        const contratoRaw = cardEl.querySelector('[data-campo="contrato"]').value.trim();
+        const linkContrato = contratoRaw ? FalaCore.validarUrlHttps(contratoRaw, 1000) : null;
         const concluidas = Math.max(0, parseInt(cardEl.querySelector('[data-campo="concluidas"]').value, 10) || 0);
         const total = Math.max(1, parseInt(cardEl.querySelector('[data-campo="total"]').value, 10) || 24);
 
         if (linkRaw && !link) {
             FalaCore.mostrarToast("O link da sala deve começar com https://", "erro");
+            return;
+        }
+        if (contratoRaw && !linkContrato) {
+            FalaCore.mostrarToast("O link do contrato deve começar com https://", "erro");
             return;
         }
 
@@ -634,6 +681,7 @@
                     status: ["ativo", "pausado", "inativo"].includes(status) ? status : "ativo",
                     horario_fixo: horario,
                     link_aula: link,
+                    link_contrato: linkContrato,
                     aulas_concluidas: concluidas,
                     total_aulas_contrato: total
                 })
@@ -1294,7 +1342,7 @@
     // 7. DROPDOWNS E CHAT REALTIME
     // =========================================================================
     function popularDropdownsAlunos(alunosAtivos) {
-        const idsSelect = ["select-aluno-material", "tarefa-aluno-id"];
+        const idsSelect = ["select-aluno-material", "tarefa-aluno-id", "select-aluno-programacao"];
         idsSelect.forEach((selId) => {
             const sel = document.getElementById(selId);
             if (!sel) return;
@@ -1577,5 +1625,252 @@
                 iconeAtivo.classList.add("text-terracotta");
             }
         }
+    }
+
+    // =========================================================================
+    // 8. GOOGLE CALENDAR, CRÉDITOS EXTRAS E PROGRAMAÇÃO 4 SEMANAS / FÉRIAS
+    // =========================================================================
+    async function salvarLinkAgendamentoDocente() {
+        const input = document.getElementById("input-link-agendamento-docente");
+        const raw = (input?.value || "").trim();
+        const validado = raw ? FalaCore.validarUrlHttps(raw, 1000) : null;
+
+        if (raw && !validado) {
+            FalaCore.mostrarToast("O link do Google Calendar deve começar com https://", "erro");
+            return;
+        }
+
+        const { error } = await falaDb
+            .from("perfis")
+            .update({ link_agendamento: validado })
+            .eq("id", idProfessorLogado);
+
+        if (error) {
+            FalaCore.mostrarToast("Erro ao salvar link da agenda.", "erro");
+            return;
+        }
+        FalaCore.mostrarToast("Link da agenda Google Calendar salvo!");
+    }
+
+    function abrirModalCredito(aluno) {
+        alunoSelecionadoCredito = aluno;
+        document.getElementById("subtitulo-modal-credito").textContent = `${aluno.nome || aluno.email} (Saldo atual: ${aluno.saldo_creditos || 0})`;
+        document.getElementById("credito-quantidade").value = "1";
+        document.getElementById("credito-validade").value = "60";
+        document.getElementById("credito-motivo").value = "";
+        document.getElementById("modal-dar-credito").classList.remove("hidden");
+    }
+
+    function fecharModalCredito() {
+        document.getElementById("modal-dar-credito").classList.add("hidden");
+        alunoSelecionadoCredito = null;
+    }
+
+    async function concederCreditoExtraAluno(event) {
+        event.preventDefault();
+        if (!alunoSelecionadoCredito) return;
+        const btn = document.getElementById("btn-confirmar-credito");
+        if (btn.disabled) return;
+
+        const qtd = Math.min(20, Math.max(1, parseInt(document.getElementById("credito-quantidade").value, 10) || 1));
+        const validade = Math.min(365, Math.max(1, parseInt(document.getElementById("credito-validade").value, 10) || 60));
+        const motivo = FalaCore.limparTextoLinhaUnica(document.getElementById("credito-motivo").value, 200) || null;
+
+        btn.disabled = true;
+        try {
+            const { error } = await falaDb.rpc("conceder_credito_professor", {
+                p_aluno: alunoSelecionadoCredito.id,
+                p_quantidade: qtd,
+                p_motivo: motivo,
+                p_dias_validade: validade
+            });
+            if (error) throw error;
+
+            FalaCore.mostrarToast(`+${qtd} crédito(s) concedido(s) com sucesso!`);
+            fecharModalCredito();
+            await carregarAlunosEConvites();
+        } catch {
+            FalaCore.mostrarToast("Não foi possível conceder o crédito.", "erro");
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function carregarProgramacaoAluno() {
+        const alunoId = document.getElementById("select-aluno-programacao")?.value;
+        const tbody = document.getElementById("tabela-programacao-aulas");
+        const resumo = document.getElementById("resumo-banco-ferias-prof");
+        if (!tbody) return;
+
+        if (!alunoId) {
+            resumo?.classList.add("hidden");
+            resumo?.classList.remove("grid");
+            tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-darkSlate/45">Selecione um aluno acima para ver ou gerar a programação de aulas.</td></tr>`;
+            return;
+        }
+
+        const { data: aulas, error } = await falaDb
+            .from("aulas")
+            .select("*")
+            .eq("aluno_id", alunoId)
+            .order("data_hora", { ascending: true });
+
+        if (error) {
+            FalaCore.mostrarToast("Erro ao carregar programação do aluno.", "erro");
+            return;
+        }
+
+        const lista = aulas || [];
+        const agendadas = lista.filter((a) => a.status === "agendada" || a.status === "reposicao").length;
+        const feriasGerado = lista.filter((a) => a.status === "ferias_credito").length;
+        const feriasUsado = lista.filter((a) => a.status === "recesso_ferias").length;
+        const feriasSaldo = Math.max(0, feriasGerado - feriasUsado);
+
+        if (resumo) {
+            resumo.classList.remove("hidden");
+            resumo.classList.add("grid");
+            document.getElementById("prog-kpi-agendadas").textContent = String(agendadas);
+            document.getElementById("prog-kpi-ferias-gerado").textContent = String(feriasGerado);
+            document.getElementById("prog-kpi-ferias-usado").textContent = String(feriasUsado);
+            document.getElementById("prog-kpi-ferias-saldo").textContent = String(feriasSaldo);
+        }
+
+        tbody.innerHTML = "";
+        if (lista.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-darkSlate/45">Nenhuma aula programada ainda. Clique em "Gerar" acima.</td></tr>`;
+            return;
+        }
+
+        const opcoesStatus = [
+            { val: "agendada", label: "Agendada" },
+            { val: "realizada", label: "Realizada" },
+            { val: "falta", label: "Falta" },
+            { val: "remarcada", label: "Remarcada (Crédito)" },
+            { val: "reposicao", label: "Reposição" },
+            { val: "ferias_credito", label: "5ª Semana (Banco Férias)" },
+            { val: "recesso_ferias", label: "Recesso / Férias" },
+            { val: "cancelada", label: "Cancelada" }
+        ];
+
+        lista.forEach((aula) => {
+            const dt = new Date(aula.data_hora);
+            const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+            const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+            const tr = document.createElement("tr");
+            tr.className = aula.eh_quinta_semana ? "bg-amber-50/50" : "hover:bg-alabaster/40";
+            tr.innerHTML = `
+                <td class="p-3.5 font-bold text-deepBlue capitalize">${esc(dataFmt)} • <span class="text-terracotta">${esc(horaFmt)}</span></td>
+                <td class="p-3.5">
+                    ${aula.eh_quinta_semana
+                        ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">5ª Semana</span>`
+                        : `<span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">4 Semanas</span>`
+                    }
+                </td>
+                <td class="p-3.5">
+                    <select class="sel-status-prog text-xs font-bold rounded-lg px-2.5 py-1.5 border border-softSand bg-white text-deepBlue">
+                        ${opcoesStatus.map((o) => `<option value="${o.val}" ${aula.status === o.val ? "selected" : ""}>${o.label}</option>`).join("")}
+                    </select>
+                </td>
+                <td class="p-3.5 text-center">
+                    <button type="button" class="btn-del-prog text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg" title="Remover data">
+                        <i class="ph ph-trash-bold text-sm"></i>
+                    </button>
+                </td>
+            `;
+
+            tr.querySelector(".sel-status-prog")?.addEventListener("change", async (e) => {
+                const novoStatus = e.target.value;
+                const { error: upErr } = await falaDb.from("aulas").update({ status: novoStatus }).eq("id", aula.id);
+                if (upErr) {
+                    FalaCore.mostrarToast("Erro ao alterar status.", "erro");
+                } else {
+                    FalaCore.mostrarToast("Status atualizado!");
+                    await carregarProgramacaoAluno();
+                }
+            });
+
+            tr.querySelector(".btn-del-prog")?.addEventListener("click", async () => {
+                const { error: delErr } = await falaDb.from("aulas").delete().eq("id", aula.id);
+                if (!delErr) {
+                    await carregarProgramacaoAluno();
+                }
+            });
+
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function gerarProgramacao4Semanas() {
+        const alunoId = document.getElementById("select-aluno-programacao")?.value;
+        const dataInicioStr = document.getElementById("prog-data-inicio")?.value;
+        const qtdMeses = Math.min(12, Math.max(1, parseInt(document.getElementById("prog-meses")?.value, 10) || 3));
+
+        if (!alunoId || !dataInicioStr) {
+            FalaCore.mostrarToast("Selecione o aluno e a data inicial.", "aviso");
+            return;
+        }
+
+        const aluno = cacheAlunos.find((a) => a.id === alunoId);
+        const diasSemana = FalaCore.extrairDiasSemana(aluno?.horario_fixo || "");
+        if (diasSemana.length === 0) {
+            FalaCore.mostrarToast("Defina o Horário Fixo do aluno (ex: Terça e Quinta 19:00) antes de gerar a programação.", "aviso");
+            return;
+        }
+
+        const horaMatch = (aluno.horario_fixo || "").match(/(\d{1,2}):(\d{2})/);
+        const hrs = horaMatch ? parseInt(horaMatch[1], 10) : 9;
+        const mins = horaMatch ? parseInt(horaMatch[2], 10) : 0;
+
+        // Busca datas já cadastradas para não duplicar
+        const { data: existentes } = await falaDb.from("aulas").select("data_hora").eq("aluno_id", alunoId);
+        const datasExistentes = new Set((existentes || []).map((x) => new Date(x.data_hora).toISOString().slice(0, 10)));
+
+        const [anoIni, mesIni, diaIni] = dataInicioStr.split("-").map((n) => parseInt(n, 10));
+        const cursor = new Date(anoIni, mesIni - 1, 1, hrs, mins, 0, 0);
+        const dataCorteInicio = new Date(anoIni, mesIni - 1, diaIni, 0, 0, 0, 0);
+        const dataFim = new Date(anoIni, mesIni - 1 + qtdMeses, 0, 23, 59, 59, 999);
+
+        const contagemMesDia = new Map();
+        const novasAulas = [];
+
+        while (cursor <= dataFim) {
+            const dow = cursor.getDay();
+            if (diasSemana.includes(dow)) {
+                const chaveMesDia = `${cursor.getFullYear()}-${cursor.getMonth()}-${dow}`;
+                const ocorrencia = (contagemMesDia.get(chaveMesDia) || 0) + 1;
+                contagemMesDia.set(chaveMesDia, ocorrencia);
+
+                if (cursor >= dataCorteInicio) {
+                    const isoDate = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
+                    if (!datasExistentes.has(isoDate)) {
+                        const ehQuinta = ocorrencia >= 5;
+                        novasAulas.push({
+                            aluno_id: alunoId,
+                            data_hora: cursor.toISOString(),
+                            status: ehQuinta ? "ferias_credito" : "agendada",
+                            eh_quinta_semana: ehQuinta,
+                            resumo: ehQuinta ? "5ª semana do mês — Crédito reservado para Banco de Férias" : null
+                        });
+                    }
+                }
+            }
+            cursor.setDate(cursor.getDate() + 1);
+        }
+
+        if (novasAulas.length === 0) {
+            FalaCore.mostrarToast("Todas as datas desse período já estão geradas.", "aviso");
+            return;
+        }
+
+        const { error } = await falaDb.from("aulas").insert(novasAulas);
+        if (error) {
+            FalaCore.mostrarToast("Erro ao gerar programação de aulas.", "erro");
+            return;
+        }
+
+        const qtdQuinta = novasAulas.filter((a) => a.eh_quinta_semana).length;
+        FalaCore.mostrarToast(`${novasAulas.length} datas geradas (${qtdQuinta} de 5ª semana para Férias)!`);
+        await carregarProgramacaoAluno();
     }
 })();

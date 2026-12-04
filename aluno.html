@@ -158,7 +158,7 @@
                         </div>
                     </div>
 
-                    <!-- Card Progresso do Pacote -->
+                    <!-- Card Progresso do Pacote + Créditos -->
                     <div class="bg-white border border-softSand rounded-3xl p-6 md:p-7 shadow-xs flex flex-col justify-between space-y-5">
                         <div class="space-y-1">
                             <p class="text-[10px] font-black uppercase tracking-widest text-darkSlate/50">Ciclo Contratado</p>
@@ -174,6 +174,16 @@
                                 <div id="barra-progresso-pacote" class="h-full bg-terracotta rounded-full transition-all duration-500" style="width: 0%"></div>
                             </div>
                             <p id="kpi-aulas-restantes" class="text-[11px] font-semibold text-darkSlate/60">Carregando saldo de encontros...</p>
+                        </div>
+
+                        <div class="pt-3 border-t border-softSand flex items-center justify-between gap-2">
+                            <div>
+                                <p class="text-[9px] font-black uppercase tracking-wider text-darkSlate/55">Créditos de Reagendamento</p>
+                                <p id="kpi-saldo-creditos" class="text-xs font-black text-deepBlue">Carregando...</p>
+                            </div>
+                            <a id="btn-abrir-gcal-reposicao" href="#" target="_blank" rel="noopener noreferrer" class="hidden bg-terracotta/15 hover:bg-terracotta text-terracotta hover:text-white text-[10px] font-black px-3 py-2 rounded-xl uppercase transition-colors">
+                                <i class="ph ph-calendar-plus-bold"></i> Google Calendar
+                            </a>
                         </div>
                     </div>
                 </section>
@@ -208,16 +218,40 @@
                 </section>
             </div>
 
-            <!-- 2. ABA HISTÓRICO DE AULAS & MATERIAIS HTML -->
-            <div id="aba-aulas" class="hidden space-y-6 max-w-5xl">
+            <!-- 2. ABA HISTÓRICO DE AULAS, PROGRAMAÇÃO & MATERIAIS HTML -->
+            <div id="aba-aulas" class="hidden space-y-8 max-w-5xl">
                 <div class="border-b border-softSand pb-4">
-                    <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Histórico de Aulas &amp; Materiais</h1>
-                    <p class="text-sm font-medium text-darkSlate/70 mt-1">Revise todas as aulas realizadas e interaja com o material HTML exclusivo de cada encontro.</p>
+                    <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Aulas, Programação &amp; Materiais</h1>
+                    <p class="text-sm font-medium text-darkSlate/70 mt-1">Acompanhe sua agenda de encontros, solicite reagendamentos (mín. 3h antes) e revise suas aulas HTML.</p>
                 </div>
 
-                <div id="timeline-aulas-aluno" class="space-y-4">
-                    <p class="text-xs text-darkSlate/45 py-10 text-center">Carregando seu histórico de aulas...</p>
-                </div>
+                <!-- Programação de Datas (4 semanas/mês + 5ª semana Férias) -->
+                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-softSand pb-3">
+                        <div>
+                            <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                                <i class="ph ph-calendar-dots text-lg text-terracotta"></i> Minha Programação de Aulas
+                            </h2>
+                            <p class="text-[11px] text-darkSlate/60">Ciclo mensal de 4 semanas. Meses com 5 semanas acumulam crédito de recesso/férias.</p>
+                        </div>
+                        <span id="badge-creditos-programacao" class="bg-alabaster border border-softSand text-deepBlue text-[10px] font-black px-3 py-1.5 rounded-xl uppercase self-start">
+                            Crédito Mês: 0
+                        </span>
+                    </div>
+                    <div id="lista-programacao-aluno" class="space-y-2.5">
+                        <p class="text-xs text-darkSlate/45 py-4 text-center">Carregando programação...</p>
+                    </div>
+                </section>
+
+                <!-- Materiais HTML -->
+                <section class="space-y-4">
+                    <h2 class="font-montserrat text-xs font-black uppercase tracking-widest text-deepBlue flex items-center gap-2">
+                        <i class="ph ph-books text-base text-terracotta"></i> Materiais Interativos das Aulas
+                    </h2>
+                    <div id="timeline-aulas-aluno" class="space-y-4">
+                        <p class="text-xs text-darkSlate/45 py-10 text-center">Carregando seu histórico de aulas...</p>
+                    </div>
+                </section>
             </div>
 
             <!-- 3. ABA LABORATÓRIO DE FALA (GRAVADOR DE ÁUDIO + FEEDBACKS) -->
@@ -341,6 +375,54 @@
                 </button>
                 <button type="button" id="btn-remover-foto" class="hidden w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2.5 rounded-xl uppercase tracking-wider transition-colors">
                     Remover Foto Atual
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: REAGENDAMENTO DE AULA (REGRA 3H + GOOGLE CALENDAR) -->
+    <div id="modal-reagendar-aula" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[1000]">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 text-darkSlate shadow-2xl">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Reagendar Aula</h3>
+                    <p id="subtitulo-reagendar-aula" class="text-xs text-darkSlate/60 mt-0.5"></p>
+                </div>
+                <button type="button" id="btn-fechar-modal-reagendar" class="text-darkSlate/40 hover:text-darkSlate p-1">
+                    <i class="ph ph-x-bold text-lg"></i>
+                </button>
+            </div>
+
+            <div id="box-confirmacao-reagendar" class="space-y-4">
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
+                    <strong>Regra do Método FALA:</strong> Ao confirmar, esta aula será marcada como <strong>Remarcada</strong> e consumirá <strong>1 crédito de reagendamento</strong> (válido porque faltam mais de 3 horas para a aula).
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Motivo / Observação (Opcional)</label>
+                    <input type="text" id="input-motivo-reagendar" maxlength="300" placeholder="Ex: Imprevisto no trabalho / viagem" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
+                </div>
+                <div class="flex gap-3">
+                    <button type="button" id="btn-cancelar-reagendar" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Voltar</button>
+                    <button type="button" id="btn-confirmar-reagendar" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Confirmar (-1 Crédito)</button>
+                </div>
+            </div>
+
+            <div id="box-sucesso-gcal" class="hidden space-y-4 text-center py-2">
+                <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                    <i class="ph ph-check-bold text-2xl"></i>
+                </div>
+                <div class="space-y-1">
+                    <h4 class="font-montserrat text-sm font-black text-deepBlue uppercase">Crédito Aplicado!</h4>
+                    <p class="text-xs text-darkSlate/70">Agora escolha o novo horário da sua reposição direto na agenda do professor:</p>
+                </div>
+                <a id="link-gcal-pos-confirmacao" href="#" target="_blank" rel="noopener noreferrer" class="hidden w-full bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3.5 rounded-xl uppercase tracking-wider inline-flex items-center justify-center gap-2">
+                    <i class="ph ph-calendar-plus-bold text-base text-terracotta"></i> Escolher Horário no Google Calendar
+                </a>
+                <p id="aviso-sem-gcal" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                    Sua aula foi remarcada! Combine o novo horário diretamente pelo Chat com o professor.
+                </p>
+                <button type="button" id="btn-concluir-modal-reagendar" class="w-full bg-alabaster text-darkSlate font-bold text-xs py-2.5 rounded-xl uppercase border border-softSand">
+                    Fechar
                 </button>
             </div>
         </div>
