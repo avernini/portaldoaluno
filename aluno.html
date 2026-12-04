@@ -254,31 +254,37 @@
                     <p class="text-sm font-medium text-darkSlate/70 mt-1">Acompanhe sua agenda de encontros, solicite reagendamentos (mín. 3h antes) e revise suas aulas HTML.</p>
                 </div>
 
-                <!-- Programação de Datas (4 semanas/mês + 5ª semana Férias) -->
-                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-softSand pb-3">
-                        <div>
-                            <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
-                                <i class="ph ph-calendar-dots text-lg text-terracotta"></i> Minha Programação de Aulas
-                            </h2>
-                            <p class="text-[11px] text-darkSlate/60">Ciclo mensal de 4 semanas. Meses com 5 semanas acumulam crédito de recesso/férias.</p>
-                        </div>
-                        <span id="badge-creditos-programacao" class="bg-alabaster border border-softSand text-deepBlue text-[10px] font-black px-3 py-1.5 rounded-xl uppercase self-start">
-                            Crédito Mês: 0
-                        </span>
-                    </div>
-                    <div id="lista-programacao-aluno" class="space-y-2.5">
-                        <p class="text-xs text-darkSlate/45 py-4 text-center">Carregando programação...</p>
-                    </div>
-                </section>
-
-                <!-- Materiais HTML -->
+                <!-- Materiais HTML (em cima) -->
                 <section class="space-y-4">
                     <h2 class="font-montserrat text-xs font-black uppercase tracking-widest text-deepBlue flex items-center gap-2">
                         <i class="ph ph-books text-base text-terracotta"></i> Materiais Interativos das Aulas
                     </h2>
                     <div id="timeline-aulas-aluno" class="space-y-4">
                         <p class="text-xs text-darkSlate/45 py-10 text-center">Carregando seu histórico de aulas...</p>
+                    </div>
+                </section>
+
+                <!-- Programação de Datas (embaixo, expansível/recolhível) -->
+                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                                <i class="ph ph-calendar-dots text-lg text-terracotta"></i> Minha Programação de Aulas
+                            </h2>
+                            <p class="text-[11px] text-darkSlate/60">Ciclo mensal de 4 semanas. Meses com 5 semanas acumulam crédito de recesso/férias.</p>
+                        </div>
+                        <div class="flex items-center gap-2 self-start sm:self-center">
+                            <span id="badge-creditos-programacao" class="bg-alabaster border border-softSand text-deepBlue text-[10px] font-black px-3 py-1.5 rounded-xl uppercase">
+                                Crédito Mês: 0
+                            </span>
+                            <button type="button" id="btn-toggle-programacao" aria-expanded="false" class="bg-alabaster hover:bg-softSand/70 border border-softSand text-deepBlue text-[10px] font-montserrat font-black px-3 py-1.5 rounded-xl uppercase flex items-center gap-1.5 transition-colors">
+                                <span id="txt-toggle-programacao">Expandir</span>
+                                <i id="icone-toggle-programacao" class="ph ph-caret-down-bold text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="lista-programacao-aluno" class="hidden space-y-2.5 pt-3 border-t border-softSand">
+                        <p class="text-xs text-darkSlate/45 py-4 text-center">Carregando programação...</p>
                     </div>
                 </section>
             </div>

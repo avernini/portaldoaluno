@@ -115,6 +115,18 @@
         document.getElementById("notif-item-tarefas")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
         document.getElementById("notif-item-chat")?.addEventListener("click", () => alternarAbaAluno("chat"));
 
+        document.getElementById("btn-toggle-programacao")?.addEventListener("click", () => {
+            const lista = document.getElementById("lista-programacao-aluno");
+            const txt = document.getElementById("txt-toggle-programacao");
+            const icone = document.getElementById("icone-toggle-programacao");
+            const btn = document.getElementById("btn-toggle-programacao");
+            if (!lista) return;
+            const estavaOculta = lista.classList.toggle("hidden");
+            if (txt) txt.textContent = estavaOculta ? "Expandir" : "Recolher";
+            if (icone) icone.className = `ph ${estavaOculta ? "ph-caret-down-bold" : "ph-caret-up-bold"} text-xs`;
+            btn?.setAttribute("aria-expanded", String(!estavaOculta));
+        });
+
         document.getElementById("btn-logout-aluno")?.addEventListener("click", async () => {
             pararMicrofoneSeAtivo();
             await FalaCore.encerrarSessao(falaDb);
@@ -211,6 +223,23 @@
             aviso.innerHTML = `<i class="ph ph-clock text-base text-terracotta"></i> O link da sua sala será disponibilizado pelo professor em breve.`;
             containerSala.appendChild(aviso);
         }
+
+        const btnMaterial = document.createElement("button");
+        btnMaterial.type = "button";
+        btnMaterial.id = "btn-acessar-material-sala";
+        btnMaterial.className = "inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/20 font-montserrat font-black text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
+        btnMaterial.innerHTML = `<i class="ph ph-book-open-text-bold text-base text-terracotta"></i> Acessar Material`;
+        btnMaterial.addEventListener("click", () => {
+            if (cacheAulasMateriais.length > 0) {
+                const ultima = cacheAulasMateriais[0];
+                const numLabel = ultima.numero_aula ? `Aula ${String(ultima.numero_aula).padStart(2, "0")}` : "Material";
+                abrirAulaInterativa(ultima, numLabel);
+            } else {
+                alternarAbaAluno("aulas");
+                FalaCore.mostrarToast("Nenhum material publicado ainda.", "aviso");
+            }
+        });
+        containerSala.appendChild(btnMaterial);
 
         if (linkContrato) {
             const btnContrato = document.createElement("a");
