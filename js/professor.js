@@ -21,6 +21,7 @@
 
     let modoEntradaHtml = "arquivo"; // 'arquivo' | 'codigo'
     let conteudoHtmlArquivoCarregado = "";
+    let conteudoHtmlTarefaCarregado = "";
 
     // =========================================================================
     // INICIALIZAÇÃO E AUTENTICAÇÃO DOCENTE
@@ -176,6 +177,25 @@
         document.getElementById("btn-cancelar-nova-tarefa")?.addEventListener("click", () => {
             document.getElementById("form-nova-tarefa")?.classList.add("hidden");
         });
+        const boxTarefaHtml = document.getElementById("box-upload-tarefa-html");
+        const inputTarefaHtml = document.getElementById("file-input-tarefa-html");
+        boxTarefaHtml?.addEventListener("click", () => inputTarefaHtml?.click());
+        boxTarefaHtml?.addEventListener("dragover", (e) => e.preventDefault());
+        boxTarefaHtml?.addEventListener("drop", (e) => {
+            e.preventDefault();
+            if (e.dataTransfer?.files?.length) lerArquivoHtmlTarefa(e.dataTransfer.files[0]);
+        });
+        inputTarefaHtml?.addEventListener("change", () => {
+            if (inputTarefaHtml.files?.length) lerArquivoHtmlTarefa(inputTarefaHtml.files[0]);
+        });
+        document.getElementById("btn-preview-tarefa-html")?.addEventListener("click", () => {
+            if (conteudoHtmlTarefaCarregado) {
+                const titulo = document.getElementById("tarefa-titulo").value.trim() || "Preview da Tarefa HTML";
+                abrirVisualizadorHtml(titulo, conteudoHtmlTarefaCarregado);
+            }
+        });
+        document.getElementById("btn-limpar-tarefa-html")?.addEventListener("click", limparAnexoTarefaHtml);
+
         document.getElementById("form-nova-tarefa")?.addEventListener("submit", criarNovaTarefaFala);
         document.getElementById("btn-fechar-modal-correcao")?.addEventListener("click", fecharModalCorrecao);
         document.getElementById("btn-confirmar-feedback")?.addEventListener("click", confirmarFeedbackEntrega);
@@ -1047,8 +1067,56 @@
     }
 
     // =========================================================================
-    // 5. LABORATÓRIO DE FALA (TAREFAS + GRAVAÇÕES DE VOZ EM entregas)
+    // 5. LABORATÓRIO DE FALA (TAREFAS TEXT/HTML + GRAVAÇÕES DE VOZ EM entregas)
     // =========================================================================
+    function lerArquivoHtmlTarefa(file) {
+        if (!/\.html?$/i.test(file.name)) {
+            FalaCore.mostrarToast("Selecione um arquivo .html ou .htm para a tarefa.", "erro");
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            FalaCore.mostrarToast("O arquivo HTML da tarefa excede 10 MB.", "erro");
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            conteudoHtmlTarefaCarregado = String(reader.result || "");
+            document.getElementById("txt-dropzone-tarefa-html").textContent = `Anexado: ${file.name} (${Math.ceil(file.size / 1024)} KB)`;
+            const btnPrev = document.getElementById("btn-preview-tarefa-html");
+            btnPrev?.classList.remove("hidden");
+            btnPrev?.classList.add("inline-flex");
+            document.getElementById("btn-limpar-tarefa-html")?.classList.remove("hidden");
+
+            try {
+                const doc = new DOMParser().parseFromString(conteudoHtmlTarefaCarregado, "text/html");
+                const inputTit = document.getElementById("tarefa-titulo");
+                const inputDesc = document.getElementById("tarefa-descricao");
+                if (inputTit && !inputTit.value.trim()) {
+                    const h1 = doc.querySelector("header h1") || doc.querySelector("h1");
+                    const raw = h1?.textContent || doc.title.replace(/^M[ÉE]TODO\s+FALA\s*[–-]\s*(Masterclass:\s*)?/i, "");
+                    const limpo = FalaCore.limparTextoLinhaUnica(raw, 200);
+                    if (limpo) inputTit.value = limpo;
+                }
+                if (inputDesc && !inputDesc.value.trim()) {
+                    const sub = FalaCore.limparTextoLinhaUnica(doc.querySelector("header h1 + p")?.textContent || "", 200);
+                    if (sub) inputDesc.value = `Complete a atividade interativa (${sub}) e envie sua gravação de voz ou comentário.`;
+                }
+            } catch { /* ignore */ }
+        };
+        reader.readAsText(file, "UTF-8");
+    }
+
+    function limparAnexoTarefaHtml() {
+        conteudoHtmlTarefaCarregado = "";
+        const inp = document.getElementById("file-input-tarefa-html");
+        if (inp) inp.value = "";
+        document.getElementById("txt-dropzone-tarefa-html").textContent = "Clique ou arraste o arquivo .html da tarefa (opcional)";
+        document.getElementById("btn-preview-tarefa-html")?.classList.add("hidden");
+        document.getElementById("btn-preview-tarefa-html")?.classList.remove("inline-flex");
+        document.getElementById("btn-limpar-tarefa-html")?.classList.add("hidden");
+    }
+
     async function criarNovaTarefaFala(event) {
         event.preventDefault();
         const btn = document.getElementById("btn-salvar-nova-tarefa");
@@ -1067,16 +1135,28 @@
 
         btn.disabled = true;
         try {
+            let arquivoPath = null;
+            if (conteudoHtmlTarefaCarregado) {
+                arquivoPath = `tarefas/${alunoId}/${crypto.randomUUID()}.html`;
+                const blob = new Blob([conteudoHtmlTarefaCarregado], { type: "text/html;charset=utf-8" });
+                const { error: upErr } = await falaDb.storage
+                    .from("materiais")
+                    .upload(arquivoPath, blob, { contentType: "text/html", upsert: false });
+                if (upErr) throw upErr;
+            }
+
             const { error } = await falaDb.from("tarefas").insert([{
                 aluno_id: alunoId,
                 titulo,
                 descricao,
-                prazo
+                prazo,
+                arquivo_path: arquivoPath
             }]);
             if (error) throw error;
 
             FalaCore.mostrarToast("Tarefa enviada ao aluno!");
             event.target.reset();
+            limparAnexoTarefaHtml();
             await carregarTarefasPostadas();
         } catch {
             FalaCore.mostrarToast("Erro ao criar atividade de fala.", "erro");
@@ -1092,7 +1172,7 @@
 
         const { data: tarefas, error } = await falaDb
             .from("tarefas")
-            .select("id, aluno_id, titulo, descricao, prazo, criado_em, entregas(id, status)")
+            .select("id, aluno_id, titulo, descricao, prazo, arquivo_path, criado_em, entregas(id, status)")
             .order("criado_em", { ascending: false });
 
         if (error) return;
@@ -1120,19 +1200,30 @@
             row.innerHTML = `
                 <div class="space-y-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
+                        ${t.arquivo_path ? `<span class="bg-deepBlue text-white text-[9px] font-black px-2 py-0.5 rounded uppercase">HTML</span>` : ""}
                         <span class="font-bold text-deepBlue text-sm">${esc(t.titulo)}</span>
                         <span class="text-[10px] font-semibold text-terracotta uppercase">• ${esc(nomeAluno)}</span>
                         ${statusBadge}
                     </div>
                     <p class="text-[11px] text-darkSlate/65 line-clamp-2">${esc(t.descricao || "")}</p>
                 </div>
-                <button type="button" class="btn-excluir-tarefa self-start sm:self-center bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">
-                    Excluir
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${t.arquivo_path ? `<button type="button" class="btn-abrir-tarefa-html bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase">Abrir HTML</button>` : ""}
+                    <button type="button" class="btn-excluir-tarefa bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase">
+                        Excluir
+                    </button>
+                </div>
             `;
+
+            row.querySelector(".btn-abrir-tarefa-html")?.addEventListener("click", () => {
+                abrirMaterialArmazenado({ arquivo_path: t.arquivo_path, titulo: t.titulo });
+            });
 
             row.querySelector(".btn-excluir-tarefa")?.addEventListener("click", async () => {
                 if (!confirm(`Excluir a tarefa "${t.titulo}"?`)) return;
+                if (t.arquivo_path) {
+                    await falaDb.storage.from("materiais").remove([t.arquivo_path]);
+                }
                 const { error: delErr } = await falaDb.from("tarefas").delete().eq("id", t.id);
                 if (delErr) {
                     FalaCore.mostrarToast("Erro ao excluir tarefa.", "erro");

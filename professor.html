@@ -490,6 +490,22 @@
                         <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Instruções / Roteiro da Atividade</label>
                         <textarea id="tarefa-descricao" required rows="3" maxlength="3000" placeholder="Descreva o que o aluno deve responder ou gravar em inglês..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 text-darkSlate resize-none"></textarea>
                     </div>
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Anexar Tarefa Interativa (.HTML) — Opcional</label>
+                        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                            <div id="box-upload-tarefa-html" class="flex-1 border-2 border-dashed border-softSand hover:border-terracotta bg-alabaster/60 rounded-xl px-4 py-3 flex items-center gap-3 cursor-pointer transition-colors">
+                                <input type="file" id="file-input-tarefa-html" accept=".html,.htm,text/html" class="hidden">
+                                <i class="ph ph-file-html text-xl text-terracotta shrink-0"></i>
+                                <span id="txt-dropzone-tarefa-html" class="text-xs font-semibold text-deepBlue truncate">Clique ou arraste o arquivo .html da tarefa (opcional)</span>
+                            </div>
+                            <button type="button" id="btn-preview-tarefa-html" class="hidden bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand text-xs font-bold px-4 py-3 rounded-xl items-center justify-center gap-1.5 shrink-0">
+                                <i class="ph ph-eye-bold text-terracotta"></i> Preview HTML
+                            </button>
+                            <button type="button" id="btn-limpar-tarefa-html" class="hidden bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold px-3 py-3 rounded-xl shrink-0" title="Remover anexo HTML">
+                                <i class="ph ph-x-bold"></i>
+                            </button>
+                        </div>
+                    </div>
                     <div class="flex justify-end">
                         <button type="submit" id="btn-salvar-nova-tarefa" class="px-6 py-3 rounded-xl text-xs font-montserrat font-black uppercase tracking-wider bg-terracotta hover:bg-[#c44e2d] text-white shadow-sm cursor-pointer">
                             Enviar Tarefa ao Aluno

@@ -322,7 +322,7 @@
     async function carregarLaboratorioFala() {
         const [tarefasRes, entregasRes] = await Promise.all([
             falaDb.from("tarefas").select("*").eq("aluno_id", perfilAluno.id).order("criado_em", { ascending: false }),
-            falaDb.from("entregas").select("*, tarefas(titulo, descricao)").eq("aluno_id", perfilAluno.id).order("entregue_em", { ascending: false })
+            falaDb.from("entregas").select("*, tarefas(titulo, descricao, arquivo_path)").eq("aluno_id", perfilAluno.id).order("entregue_em", { ascending: false })
         ]);
 
         cacheTarefas = tarefasRes.data || [];
@@ -373,12 +373,20 @@
             const card = document.createElement("div");
             card.className = "bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-5";
             card.innerHTML = `
-                <div class="space-y-1.5">
+                <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <h3 class="font-montserrat text-base font-black text-deepBlue uppercase">${esc(tarefa.titulo)}</h3>
                         ${prazoFmt ? `<span class="text-[10px] font-bold bg-alabaster border border-softSand px-2.5 py-1 rounded-lg text-darkSlate/70">Sugerido até ${esc(prazoFmt)}</span>` : ""}
                     </div>
                     <p class="text-xs text-darkSlate/80 leading-relaxed whitespace-pre-line">${esc(tarefa.descricao || "")}</p>
+                    ${tarefa.arquivo_path
+                        ? `<div class="pt-1">
+                            <button type="button" class="btn-abrir-tarefa-html bg-deepBlue hover:bg-darkSlate text-white text-xs font-montserrat font-black px-4 py-2.5 rounded-xl uppercase tracking-wider inline-flex items-center gap-2 shadow-sm">
+                                <i class="ph ph-file-html text-base text-terracotta"></i> Abrir Tarefa Interativa (HTML)
+                            </button>
+                           </div>`
+                        : ""
+                    }
                 </div>
 
                 <!-- Painel de Gravação -->
@@ -411,10 +419,14 @@
 
                 <div class="flex justify-end">
                     <button type="button" class="btn-enviar-entrega bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs px-6 py-3.5 rounded-xl uppercase tracking-wider shadow-sm">
-                        Enviar Gravação ao Professor
+                        ${tarefa.arquivo_path ? "Enviar Entrega ao Professor" : "Enviar Gravação ao Professor"}
                     </button>
                 </div>
             `;
+
+            card.querySelector(".btn-abrir-tarefa-html")?.addEventListener("click", () => {
+                abrirAulaInterativa({ arquivo_path: tarefa.arquivo_path, titulo: tarefa.titulo }, "Tarefa");
+            });
 
             vincularControlesGravacaoCard(card, tarefa);
             container.appendChild(card);
@@ -559,25 +571,33 @@
         btnEnviar.addEventListener("click", async () => {
             if (btnEnviar.disabled) return;
             const itemAudio = gravacoesPorTarefa.get(tarefa.id);
-            if (!itemAudio?.blob) {
-                FalaCore.mostrarToast("Grave sua voz ou anexe um arquivo de áudio antes de enviar.", "aviso");
+            const notaTexto = FalaCore.limparTextoLinhaUnica(inputNota.value, 500) || null;
+
+            if (!itemAudio?.blob && !(tarefa.arquivo_path && notaTexto)) {
+                FalaCore.mostrarToast(
+                    tarefa.arquivo_path
+                        ? "Grave um áudio ou escreva uma observação confirmando a conclusão da tarefa."
+                        : "Grave sua voz ou anexe um arquivo de áudio antes de enviar.",
+                    "aviso"
+                );
                 return;
             }
 
-            const notaTexto = FalaCore.limparTextoLinhaUnica(inputNota.value, 500) || null;
             btnEnviar.disabled = true;
-            btnEnviar.textContent = "ENVIANDO ÁUDIO...";
+            btnEnviar.textContent = itemAudio?.blob ? "ENVIANDO ÁUDIO..." : "ENVIANDO ENTREGA...";
 
             try {
-                const storagePath = `${perfilAluno.id}/${tarefa.id}-${Date.now()}.${itemAudio.ext}`;
-                const { error: upErr } = await falaDb.storage
-                    .from("entregas")
-                    .upload(storagePath, itemAudio.blob, {
-                        contentType: itemAudio.mimeType,
-                        upsert: false
-                    });
-
-                if (upErr) throw upErr;
+                let storagePath = null;
+                if (itemAudio?.blob) {
+                    storagePath = `${perfilAluno.id}/${tarefa.id}-${Date.now()}.${itemAudio.ext}`;
+                    const { error: upErr } = await falaDb.storage
+                        .from("entregas")
+                        .upload(storagePath, itemAudio.blob, {
+                            contentType: itemAudio.mimeType,
+                            upsert: false
+                        });
+                    if (upErr) throw upErr;
+                }
 
                 const { error: insErr } = await falaDb.from("entregas").insert([{
                     tarefa_id: tarefa.id,
@@ -589,15 +609,15 @@
 
                 if (insErr) throw insErr;
 
-                if (itemAudio.url) URL.revokeObjectURL(itemAudio.url);
+                if (itemAudio?.url) URL.revokeObjectURL(itemAudio.url);
                 gravacoesPorTarefa.delete(tarefa.id);
 
-                FalaCore.mostrarToast("Gravação enviada com sucesso ao seu professor!");
+                FalaCore.mostrarToast("Entrega enviada com sucesso ao seu professor!");
                 await carregarLaboratorioFala();
             } catch {
-                FalaCore.mostrarToast("Não foi possível enviar sua gravação. Tente novamente.", "erro");
+                FalaCore.mostrarToast("Não foi possível enviar sua entrega. Tente novamente.", "erro");
                 btnEnviar.disabled = false;
-                btnEnviar.textContent = "Enviar Gravação ao Professor";
+                btnEnviar.textContent = tarefa.arquivo_path ? "Enviar Entrega ao Professor" : "Enviar Gravação ao Professor";
             }
         });
     }
