@@ -292,9 +292,10 @@
                     <div id="corpo-chat-aluno" class="flex-1 overflow-y-auto p-5 bg-alabaster/20 space-y-3 max-h-[400px] scrollbar-thin">
                         <p class="text-xs text-darkSlate/40 text-center py-10">Envie uma mensagem para iniciar a conversa com seu professor.</p>
                     </div>
-                    <form id="form-chat-aluno" class="p-4 border-t border-softSand flex gap-2 bg-white shrink-0">
-                        <input type="text" id="input-chat-aluno" required maxlength="2000" placeholder="Escreva sua mensagem para o professor..." class="flex-1 bg-alabaster border border-softSand rounded-xl px-4 py-3 text-xs text-darkSlate focus:outline-none focus:border-terracotta">
-                        <button type="submit" id="btn-enviar-chat-aluno" class="bg-terracotta hover:bg-[#c44e2d] text-white px-4 rounded-xl transition-all shadow-sm flex items-center justify-center">
+                    <form id="form-chat-aluno" class="p-4 border-t border-softSand flex items-center gap-2.5 bg-white shrink-0">
+                        <input type="text" id="input-chat-aluno" required maxlength="2000" placeholder="Escreva sua mensagem para o professor..." class="min-w-0 flex-1 bg-alabaster border border-softSand rounded-xl px-4 py-3 text-xs text-darkSlate focus:outline-none focus:border-terracotta">
+                        <button type="submit" id="btn-enviar-chat-aluno" class="bg-terracotta hover:bg-[#c44e2d] disabled:opacity-50 text-white font-montserrat font-black text-xs uppercase tracking-wider px-5 py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+                            <span class="hidden sm:inline">Enviar</span>
                             <i class="ph ph-paper-plane-right-bold text-base"></i>
                         </button>
                     </form>

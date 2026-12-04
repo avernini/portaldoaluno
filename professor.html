@@ -457,17 +457,19 @@
 
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-softSand pb-4">
                     <div>
-                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Laboratório de Fala &amp; Correções</h1>
-                        <p class="text-sm font-medium text-darkSlate/70">Envie desafios de prática oral e ouça as gravações enviadas pelos alunos.</p>
+                        <h1 class="font-montserrat text-2xl font-black text-deepBlue uppercase tracking-wide">Laboratório de Fala &amp; Tarefas</h1>
+                        <p class="text-sm font-medium text-darkSlate/70">Crie desafios para o aluno gravar no portal e avalie as entregas recebidas.</p>
                     </div>
-                    <button type="button" id="btn-toggle-nova-tarefa" class="bg-deepBlue hover:bg-darkSlate text-white text-xs font-montserrat font-black px-4 py-2.5 rounded-xl uppercase tracking-wider flex items-center gap-2 self-start">
-                        <i class="ph ph-plus-circle-bold text-terracotta text-base"></i> Nova Atividade de Fala
-                    </button>
                 </div>
 
-                <!-- Formulário de criação de nova tarefa -->
-                <form id="form-nova-tarefa" class="hidden bg-white border border-softSand rounded-3xl p-6 space-y-4 shadow-xs">
-                    <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-terracotta">Criar Desafio de Fala para o Aluno</h2>
+                <!-- Formulário de criação de nova tarefa (sempre visível para acesso direto) -->
+                <form id="form-nova-tarefa" class="bg-white border border-softSand rounded-3xl p-6 space-y-4 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-terracotta flex items-center gap-2">
+                            <i class="ph ph-plus-circle-bold text-base"></i> Postar Nova Tarefa para o Aluno
+                        </h2>
+                        <span class="text-[10px] font-semibold text-darkSlate/50">Aparece na hora na aba "Fala" do aluno</span>
+                    </div>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1">
                             <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Aluno</label>
@@ -476,7 +478,7 @@
                             </select>
                         </div>
                         <div class="space-y-1">
-                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Título da Prática</label>
+                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Título da Tarefa</label>
                             <input type="text" id="tarefa-titulo" required maxlength="200" placeholder="Ex: Pitch de 90s do Projeto Atual" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-darkSlate font-semibold">
                         </div>
                         <div class="space-y-1">
@@ -485,14 +487,28 @@
                         </div>
                     </div>
                     <div class="space-y-1">
-                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Instruções / Roteiro de Fala</label>
-                        <textarea id="tarefa-descricao" required rows="3" maxlength="3000" placeholder="Descreva o cenário em que o aluno deve gravar o áudio falando em inglês..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 text-darkSlate resize-none"></textarea>
+                        <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Instruções / Roteiro da Atividade</label>
+                        <textarea id="tarefa-descricao" required rows="3" maxlength="3000" placeholder="Descreva o que o aluno deve responder ou gravar em inglês..." class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 text-darkSlate resize-none"></textarea>
                     </div>
-                    <div class="flex justify-end gap-3">
-                        <button type="button" id="btn-cancelar-nova-tarefa" class="px-4 py-2.5 rounded-xl text-xs font-bold text-darkSlate bg-alabaster border border-softSand">Cancelar</button>
-                        <button type="submit" id="btn-salvar-nova-tarefa" class="px-5 py-2.5 rounded-xl text-xs font-montserrat font-black uppercase tracking-wider bg-terracotta text-white">Enviar Tarefa ao Aluno</button>
+                    <div class="flex justify-end">
+                        <button type="submit" id="btn-salvar-nova-tarefa" class="px-6 py-3 rounded-xl text-xs font-montserrat font-black uppercase tracking-wider bg-terracotta hover:bg-[#c44e2d] text-white shadow-sm cursor-pointer">
+                            Enviar Tarefa ao Aluno
+                        </button>
                     </div>
                 </form>
+
+                <!-- Tarefas Ativas Postadas pelo Professor -->
+                <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
+                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
+                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-list-checks text-base text-terracotta"></i> Tarefas Postadas (Histórico de Envios)
+                        </h2>
+                        <span id="badge-total-tarefas-postadas" class="text-[10px] font-black bg-deepBlue text-white px-2.5 py-0.5 rounded-full">0</span>
+                    </div>
+                    <div id="lista-tarefas-postadas-prof" class="divide-y divide-softSand/60 text-xs">
+                        <p class="p-6 text-center text-darkSlate/45">Nenhuma tarefa postada ainda.</p>
+                    </div>
+                </section>
 
                 <!-- Fila de Correção de Áudios -->
                 <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
@@ -589,9 +605,10 @@
                         <div id="corpo-historico-mensagens" class="flex-1 overflow-y-auto p-5 bg-alabaster/10 space-y-3 max-h-[380px] scrollbar-thin">
                             <p class="text-xs text-darkSlate/40 text-center py-10">Selecione um aluno na lateral para abrir o histórico de mensagens.</p>
                         </div>
-                        <form id="form-envio-chat-docente" class="p-4 border-t border-softSand flex gap-2 bg-alabaster/10 shrink-0">
-                            <input type="text" id="input-texto-mensagem-docente" required maxlength="2000" placeholder="Digite sua orientação para o aluno..." class="flex-1 bg-white border border-softSand rounded-xl px-4 py-3 text-xs text-darkSlate focus:outline-none focus:border-terracotta">
-                            <button type="submit" id="btn-enviar-msg" class="bg-terracotta hover:bg-[#c44e2d] text-white px-4 rounded-xl transition-all shadow-sm flex items-center justify-center">
+                        <form id="form-envio-chat-docente" class="p-4 border-t border-softSand flex items-center gap-2.5 bg-alabaster/10 shrink-0">
+                            <input type="text" id="input-texto-mensagem-docente" required maxlength="2000" placeholder="Digite sua orientação para o aluno..." class="min-w-0 flex-1 bg-white border border-softSand rounded-xl px-4 py-3 text-xs text-darkSlate focus:outline-none focus:border-terracotta">
+                            <button type="submit" id="btn-enviar-msg" class="bg-terracotta hover:bg-[#c44e2d] disabled:opacity-50 text-white font-montserrat font-black text-xs uppercase tracking-wider px-5 py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+                                <span class="hidden sm:inline">Enviar</span>
                                 <i class="ph ph-paper-plane-right-bold text-base"></i>
                             </button>
                         </form>

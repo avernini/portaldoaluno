@@ -199,6 +199,7 @@
         await Promise.all([
             carregarAlunosEConvites(),
             carregarEntregasPendentes(),
+            carregarTarefasPostadas(),
             carregarMateriaisPublicados()
         ]);
         await atualizarIndicadoresMensagensNaoLidas();
@@ -796,23 +797,25 @@
         }
     }
 
-    function autoPreencherMetadadosDoHtml(htmlStr) {
+    function autoPreencherMetadadosDoHtml(htmlStr, forcar = false) {
         if (!htmlStr || typeof htmlStr !== "string") return;
         try {
             const doc = new DOMParser().parseFromString(htmlStr, "text/html");
             const inputTema = document.getElementById("tema-aula-material");
             const inputResumo = document.getElementById("resumo-aula-material");
 
-            if (inputTema && !inputTema.value.trim()) {
+            if (inputTema && (forcar || !inputTema.value.trim())) {
                 const h1 = doc.querySelector("header h1") || doc.querySelector("h1");
                 const rawTitle = h1?.textContent || doc.title.replace(/^M[ÉE]TODO\s+FALA\s*[–-]\s*(Masterclass:\s*)?/i, "");
                 const tituloLimpo = FalaCore.limparTextoLinhaUnica(rawTitle, 200);
                 if (tituloLimpo) inputTema.value = tituloLimpo;
             }
 
-            if (inputResumo && !inputResumo.value.trim()) {
-                const subtitulo = doc.querySelector("header h1 + p");
-                const resumoLimpo = FalaCore.limparTextoLinhaUnica(subtitulo?.textContent || "", 500);
+            if (inputResumo && (forcar || !inputResumo.value.trim())) {
+                const subtitulo = FalaCore.limparTextoLinhaUnica(doc.querySelector("header h1 + p")?.textContent || "", 200);
+                const sec1Desc = FalaCore.limparTextoLinhaUnica(doc.querySelector("#sec1 h2 + p")?.textContent || "", 280);
+                const combinado = [subtitulo, sec1Desc].filter(Boolean).join(" — ");
+                const resumoLimpo = FalaCore.limparTextoLinhaUnica(combinado, 500);
                 if (resumoLimpo) inputResumo.value = resumoLimpo;
             }
         } catch {
@@ -833,9 +836,9 @@
         const reader = new FileReader();
         reader.onload = () => {
             conteudoHtmlArquivoCarregado = String(reader.result || "");
-            autoPreencherMetadadosDoHtml(conteudoHtmlArquivoCarregado);
+            autoPreencherMetadadosDoHtml(conteudoHtmlArquivoCarregado, true);
             document.getElementById("txt-dropzone-html").textContent = `Arquivo pronto: ${file.name} (${Math.ceil(file.size / 1024)} KB)`;
-            FalaCore.mostrarToast("Arquivo HTML carregado e título preenchido automaticamente!");
+            FalaCore.mostrarToast("Arquivo HTML carregado e informações extraídas automaticamente!");
         };
         reader.onerror = () => {
             FalaCore.mostrarToast("Não foi possível ler o arquivo selecionado.", "erro");
@@ -1072,14 +1075,76 @@
             }]);
             if (error) throw error;
 
-            FalaCore.mostrarToast("Desafio de fala enviado ao aluno!");
+            FalaCore.mostrarToast("Tarefa enviada ao aluno!");
             event.target.reset();
-            document.getElementById("form-nova-tarefa").classList.add("hidden");
+            await carregarTarefasPostadas();
         } catch {
             FalaCore.mostrarToast("Erro ao criar atividade de fala.", "erro");
         } finally {
             btn.disabled = false;
         }
+    }
+
+    async function carregarTarefasPostadas() {
+        const container = document.getElementById("lista-tarefas-postadas-prof");
+        const badge = document.getElementById("badge-total-tarefas-postadas");
+        if (!container) return;
+
+        const { data: tarefas, error } = await falaDb
+            .from("tarefas")
+            .select("id, aluno_id, titulo, descricao, prazo, criado_em, entregas(id, status)")
+            .order("criado_em", { ascending: false });
+
+        if (error) return;
+        const lista = tarefas || [];
+        if (badge) badge.textContent = String(lista.length);
+
+        container.innerHTML = "";
+        if (lista.length === 0) {
+            container.innerHTML = `<p class="p-6 text-center text-darkSlate/45">Nenhuma tarefa postada ainda. Use o formulário acima para enviar a primeira.</p>`;
+            return;
+        }
+
+        lista.forEach((t) => {
+            const aluno = cacheAlunos.find((a) => a.id === t.aluno_id);
+            const nomeAluno = aluno ? (aluno.nome || aluno.email) : "Aluno";
+            const entrega = Array.isArray(t.entregas) && t.entregas.length > 0 ? t.entregas[0] : null;
+            const statusBadge = entrega
+                ? entrega.status === "corrigida"
+                    ? `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Corrigida</span>`
+                    : `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Entregue</span>`
+                : `<span class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Aguardando Aluno</span>`;
+
+            const row = document.createElement("div");
+            row.className = "p-4 hover:bg-alabaster/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+            row.innerHTML = `
+                <div class="space-y-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-bold text-deepBlue text-sm">${esc(t.titulo)}</span>
+                        <span class="text-[10px] font-semibold text-terracotta uppercase">• ${esc(nomeAluno)}</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-[11px] text-darkSlate/65 line-clamp-2">${esc(t.descricao || "")}</p>
+                </div>
+                <button type="button" class="btn-excluir-tarefa self-start sm:self-center bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase shrink-0">
+                    Excluir
+                </button>
+            `;
+
+            row.querySelector(".btn-excluir-tarefa")?.addEventListener("click", async () => {
+                if (!confirm(`Excluir a tarefa "${t.titulo}"?`)) return;
+                const { error: delErr } = await falaDb.from("tarefas").delete().eq("id", t.id);
+                if (delErr) {
+                    FalaCore.mostrarToast("Erro ao excluir tarefa.", "erro");
+                } else {
+                    FalaCore.mostrarToast("Tarefa excluída.");
+                    await carregarTarefasPostadas();
+                    await carregarEntregasPendentes();
+                }
+            });
+
+            container.appendChild(row);
+        });
     }
 
     async function carregarEntregasPendentes() {
