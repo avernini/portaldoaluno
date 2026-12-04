@@ -79,6 +79,9 @@
                     <img id="aluno-header-avatar" alt="Foto do Aluno" class="hidden w-9 h-9 rounded-full object-cover border-2 border-terracotta bg-darkSlate">
                     <div id="menu-avatar-aluno" class="absolute right-0 top-full pt-2 w-48 hidden group-hover:block z-[9999]">
                         <div class="bg-white border border-softSand rounded-xl shadow-lg text-xs font-semibold py-1.5 text-darkSlate divide-y divide-softSand/50">
+                            <button type="button" id="btn-abrir-modal-dados" class="w-full text-left px-4 py-2.5 hover:bg-alabaster text-deepBlue flex items-center gap-2 transition-colors">
+                                <i class="ph ph-user-gear-bold text-base text-terracotta"></i> Meus Dados
+                            </button>
                             <button type="button" id="btn-abrir-modal-foto" class="w-full text-left px-4 py-2.5 hover:bg-alabaster text-deepBlue flex items-center gap-2 transition-colors">
                                 <i class="ph ph-camera-bold text-base text-terracotta"></i> Alterar Foto
                             </button>
@@ -455,6 +458,66 @@
                 <button type="button" id="btn-cancelar-falta" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Voltar</button>
                 <button type="button" id="btn-confirmar-falta" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Confirmar Falta</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL: MEUS DADOS CADASTRAIS -->
+    <div id="modal-dados-aluno" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[1000]">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 text-darkSlate shadow-2xl max-h-[90vh] overflow-y-auto scrollbar-thin">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Meus Dados Cadastrais</h3>
+                    <p class="text-[11px] text-darkSlate/60 mt-0.5">Mantenha seu WhatsApp e perfil sempre atualizados.</p>
+                </div>
+                <button type="button" id="btn-fechar-modal-dados" class="text-darkSlate/40 hover:text-darkSlate p-1">
+                    <i class="ph ph-x-bold text-lg"></i>
+                </button>
+            </div>
+
+            <form id="form-dados-aluno" class="space-y-4">
+                <div class="space-y-1">
+                    <label for="dados-email" class="text-[10px] font-bold uppercase text-darkSlate/70 block">E-mail de Acesso</label>
+                    <input type="email" id="dados-email" readonly class="w-full text-xs bg-softSand/40 border border-softSand rounded-xl px-3.5 py-2.5 text-darkSlate/55 cursor-not-allowed font-medium focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label for="dados-nome" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Nome Completo</label>
+                        <input type="text" id="dados-nome" required maxlength="100" autocomplete="name" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-deepBlue">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="dados-whatsapp" class="text-[10px] font-bold uppercase text-darkSlate/70 block">WhatsApp com DDD</label>
+                        <input type="tel" id="dados-whatsapp" required inputmode="numeric" autocomplete="tel" placeholder="(XX) XXXXX-XXXX" maxlength="15" minlength="14" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-deepBlue">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label for="dados-profissao" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Profissão / Cargo</label>
+                        <input type="text" id="dados-profissao" required maxlength="100" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-deepBlue">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="dados-objetivo" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Principal Objetivo</label>
+                        <select id="dados-objetivo" required class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-deepBlue">
+                            <option value="Liderar Reuniões Globais">Liderar Reuniões Globais</option>
+                            <option value="Passar em Entrevista Internacional">Passar em Entrevista Internacional</option>
+                            <option value="Realizar Apresentações/Keynotes">Realizar Apresentações/Keynotes</option>
+                            <option value="Negociações e Fechamento de Contratos">Negociações e Fechamento de Contratos</option>
+                            <option value="Socializar e Fazer Networking Internacional">Socializar e Fazer Networking Internacional</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <label for="dados-frustracao" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Maior Obstáculo / Foco Pedagógico</label>
+                    <textarea id="dados-frustracao" required rows="3" maxlength="1000" class="w-full text-xs bg-alabaster border border-softSand rounded-xl p-3.5 resize-none focus:outline-none focus:border-deepBlue"></textarea>
+                </div>
+
+                <div class="flex gap-3 pt-1">
+                    <button type="button" id="btn-cancelar-dados" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Cancelar</button>
+                    <button type="submit" id="btn-salvar-dados" class="flex-1 bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Salvar Dados</button>
+                </div>
+            </form>
         </div>
     </div>
 

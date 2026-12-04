@@ -204,6 +204,23 @@
             }
 
             window.addEventListener("DOMContentLoaded", async () => {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get("logout") === "1") {
+                    try {
+                        await falaDb.auth.signOut({ scope: "local" });
+                    } catch {
+                        // Segue para renderizar botão de login
+                    }
+                    if (window.google?.accounts?.id) {
+                        try {
+                            google.accounts.id.disableAutoSelect();
+                        } catch {}
+                    }
+                    window.history.replaceState(null, "", "index.html");
+                    await inicializarBotaoGoogle();
+                    return;
+                }
+
                 try {
                     const { data: { session } } = await falaDb.auth.getSession();
                     if (session?.user) {

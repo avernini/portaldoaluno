@@ -200,6 +200,33 @@
         return { nonceOriginal, nonceHash };
     }
 
+    async function encerrarSessao(falaDb) {
+        try {
+            if (falaDb?.auth) {
+                await falaDb.auth.signOut({ scope: "local" });
+            }
+        } catch {
+            // Segue para garantir limpeza local da sessão
+        }
+        try {
+            Object.keys(localStorage).forEach((chave) => {
+                if (chave.startsWith("sb-") && chave.endsWith("-auth-token")) {
+                    localStorage.removeItem(chave);
+                }
+            });
+        } catch {
+            // Ignora caso localStorage esteja indisponível
+        }
+        if (window.google?.accounts?.id) {
+            try {
+                google.accounts.id.disableAutoSelect();
+            } catch {
+                // Ignora se GSI não estiver carregado
+            }
+        }
+        window.location.replace("index.html?logout=1");
+    }
+
     window.FalaCore = Object.freeze({
         SUPABASE_URL,
         SUPABASE_ANON_KEY,
@@ -217,6 +244,7 @@
         redirecionarPorPerfil,
         mostrarToast,
         criarClienteSupabase,
-        gerarParNonce
+        gerarParNonce,
+        encerrarSessao
     });
 })();

@@ -119,8 +119,7 @@
 
         // Logout
         document.getElementById("btn-logout-professor")?.addEventListener("click", async () => {
-            await falaDb.auth.signOut();
-            window.location.replace("index.html");
+            await FalaCore.encerrarSessao(falaDb);
         });
 
         // Modal de Novo Convite

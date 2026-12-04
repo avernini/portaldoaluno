@@ -44,7 +44,7 @@
 
             const { data: perfil, error: perfilError } = await falaDb
                 .from("perfis")
-                .select("id, email, tipo_usuario, nome, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, link_contrato, aulas_concluidas, total_aulas_contrato, objetivo, status")
+                .select("id, email, tipo_usuario, nome, whatsapp, profissao, frustracao, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, link_contrato, aulas_concluidas, total_aulas_contrato, objetivo, status")
                 .eq("id", session.user.id)
                 .maybeSingle();
 
@@ -106,8 +106,7 @@
 
         document.getElementById("btn-logout-aluno")?.addEventListener("click", async () => {
             pararMicrofoneSeAtivo();
-            await falaDb.auth.signOut();
-            window.location.replace("index.html");
+            await FalaCore.encerrarSessao(falaDb);
         });
 
         document.getElementById("btn-fechar-aula-modal-aluno")?.addEventListener("click", fecharModalAulaHtml);
@@ -136,6 +135,15 @@
         document.getElementById("btn-fechar-modal-falta")?.addEventListener("click", fecharModalAvisarFalta);
         document.getElementById("btn-cancelar-falta")?.addEventListener("click", fecharModalAvisarFalta);
         document.getElementById("btn-confirmar-falta")?.addEventListener("click", confirmarAvisoFalta);
+
+        // Modal de Meus Dados Cadastrais
+        document.getElementById("btn-abrir-modal-dados")?.addEventListener("click", abrirModalDadosAluno);
+        document.getElementById("btn-fechar-modal-dados")?.addEventListener("click", fecharModalDadosAluno);
+        document.getElementById("btn-cancelar-dados")?.addEventListener("click", fecharModalDadosAluno);
+        document.getElementById("dados-whatsapp")?.addEventListener("input", function () {
+            aplicarMascaraWhatsApp(this);
+        });
+        document.getElementById("form-dados-aluno")?.addEventListener("submit", salvarDadosAluno);
     }
 
     // =========================================================================
@@ -1287,6 +1295,99 @@
         } finally {
             btn.disabled = false;
             btn.textContent = "Confirmar Falta";
+        }
+    }
+
+    function aplicarMascaraWhatsApp(input) {
+        let valor = input.value.replace(/\D/g, "").slice(0, 11);
+        if (valor.length === 0) {
+            input.value = "";
+            return;
+        }
+        if (valor.length <= 2) {
+            valor = "(" + valor;
+        } else if (valor.length <= 7) {
+            valor = "(" + valor.substring(0, 2) + ") " + valor.substring(2);
+        } else {
+            valor = "(" + valor.substring(0, 2) + ") " + valor.substring(2, 7) + "-" + valor.substring(7, 11);
+        }
+        input.value = valor;
+    }
+
+    function abrirModalDadosAluno() {
+        document.getElementById("menu-avatar-aluno")?.classList.add("hidden");
+        document.getElementById("dados-email").value = perfilAluno.email || "";
+        document.getElementById("dados-nome").value = perfilAluno.nome || "";
+        document.getElementById("dados-whatsapp").value = perfilAluno.whatsapp || "";
+        document.getElementById("dados-profissao").value = perfilAluno.profissao || "";
+        document.getElementById("dados-objetivo").value = FalaCore.OBJETIVOS_PERMITIDOS.includes(perfilAluno.objetivo)
+            ? perfilAluno.objetivo
+            : FalaCore.OBJETIVOS_PERMITIDOS[0];
+        document.getElementById("dados-frustracao").value = perfilAluno.frustracao || "";
+        document.getElementById("modal-dados-aluno").classList.remove("hidden");
+    }
+
+    function fecharModalDadosAluno() {
+        document.getElementById("modal-dados-aluno").classList.add("hidden");
+    }
+
+    async function salvarDadosAluno(e) {
+        e.preventDefault();
+        const btn = document.getElementById("btn-salvar-dados");
+        if (btn.disabled) return;
+
+        const nome = FalaCore.limparTextoLinhaUnica(document.getElementById("dados-nome").value, 100);
+        const whatsapp = document.getElementById("dados-whatsapp").value.trim();
+        const profissao = FalaCore.limparTextoLinhaUnica(document.getElementById("dados-profissao").value, 100);
+        const objetivo = document.getElementById("dados-objetivo").value;
+        const frustracao = FalaCore.limparTextoMultilinha(document.getElementById("dados-frustracao").value, 1000);
+
+        if (!nome) {
+            FalaCore.mostrarToast("Informe seu nome completo.", "aviso");
+            return;
+        }
+        if (!/^\(\d{2}\)\s\d{4,5}-\d{4}$/.test(whatsapp)) {
+            FalaCore.mostrarToast("Informe um WhatsApp válido com DDD.", "aviso");
+            return;
+        }
+        if (!profissao) {
+            FalaCore.mostrarToast("Informe sua profissão ou área.", "aviso");
+            return;
+        }
+        if (!FalaCore.OBJETIVOS_PERMITIDOS.includes(objetivo)) {
+            FalaCore.mostrarToast("Selecione um objetivo válido.", "aviso");
+            return;
+        }
+        if (!frustracao) {
+            FalaCore.mostrarToast("Preencha seu foco ou obstáculo pedagógico.", "aviso");
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "SALVANDO...";
+
+        try {
+            const { error } = await falaDb
+                .from("perfis")
+                .update({ nome, whatsapp, profissao, objetivo, frustracao })
+                .eq("id", perfilAluno.id);
+
+            if (error) throw error;
+
+            perfilAluno.nome = nome;
+            perfilAluno.whatsapp = whatsapp;
+            perfilAluno.profissao = profissao;
+            perfilAluno.objetivo = objetivo;
+            perfilAluno.frustracao = frustracao;
+
+            preencherCabecalhoEPainelInicial();
+            fecharModalDadosAluno();
+            FalaCore.mostrarToast("Dados cadastrais atualizados!");
+        } catch {
+            FalaCore.mostrarToast("Não foi possível atualizar seus dados agora.", "erro");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Salvar Dados";
         }
     }
 })();
