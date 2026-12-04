@@ -18,6 +18,7 @@
     let cacheTarefas = [];
     let cacheEntregas = [];
     let abaAtual = "inicio";
+    let qtdAulasNovas = 0;
     let qtdTarefasPendentes = 0;
     let qtdMensagensNaoLidas = 0;
 
@@ -107,12 +108,17 @@
         document.getElementById("btn-atalho-ver-historico")?.addEventListener("click", () => alternarAbaAluno("aulas"));
         document.getElementById("btn-atalho-ir-lab")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
         document.getElementById("btn-sininho-aluno")?.addEventListener("click", () => {
-            if (qtdTarefasPendentes === 0 && qtdMensagensNaoLidas > 0) {
+            if (qtdAulasNovas > 0) {
+                alternarAbaAluno("aulas");
+            } else if (qtdTarefasPendentes > 0) {
+                alternarAbaAluno("laboratorio");
+            } else if (qtdMensagensNaoLidas > 0) {
                 alternarAbaAluno("chat");
             } else {
-                alternarAbaAluno("laboratorio");
+                alternarAbaAluno("aulas");
             }
         });
+        document.getElementById("notif-item-aulas")?.addEventListener("click", () => alternarAbaAluno("aulas"));
         document.getElementById("notif-item-tarefas")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
         document.getElementById("notif-item-chat")?.addEventListener("click", () => alternarAbaAluno("chat"));
 
@@ -293,7 +299,47 @@
             document.getElementById("atalho-ultima-aula-resumo").textContent = ultima.resumo || "Clique abaixo para abrir e interagir com o material completo desta aula.";
         }
 
+        if (abaAtual === "aulas") {
+            marcarTodosMateriaisComoVistos();
+        } else {
+            atualizarContagemAulasNovas();
+        }
+
         renderTimelineAulas();
+    }
+
+    function obterChaveMateriaisVistos() {
+        return `fala_materiais_vistos_${perfilAluno.id}`;
+    }
+
+    function atualizarContagemAulasNovas() {
+        try {
+            const raw = localStorage.getItem(obterChaveMateriaisVistos());
+            if (!raw) {
+                const limite7Dias = Date.now() - (7 * 24 * 60 * 60 * 1000);
+                qtdAulasNovas = cacheAulasMateriais.filter((m) => {
+                    const ts = new Date(m.criado_em || m.data_aula || 0).getTime();
+                    return ts >= limite7Dias;
+                }).length;
+            } else {
+                const vistos = new Set(JSON.parse(raw));
+                qtdAulasNovas = cacheAulasMateriais.filter((m) => !vistos.has(m.id)).length;
+            }
+        } catch {
+            qtdAulasNovas = 0;
+        }
+        atualizarSininhoAluno();
+    }
+
+    function marcarTodosMateriaisComoVistos() {
+        try {
+            const ids = cacheAulasMateriais.map((m) => m.id);
+            localStorage.setItem(obterChaveMateriaisVistos(), JSON.stringify(ids));
+        } catch {
+            // Ignora erro de localStorage
+        }
+        qtdAulasNovas = 0;
+        atualizarSininhoAluno();
     }
 
     function renderTimelineAulas() {
@@ -345,6 +391,7 @@
     }
 
     async function abrirAulaInterativa(aula, numLabel) {
+        marcarTodosMateriaisComoVistos();
         if (!aula.arquivo_path) {
             const linkExterno = FalaCore.validarUrlHttps(aula.url_externa || aula.link_url);
             if (linkExterno) window.open(linkExterno, "_blank", "noopener,noreferrer");
@@ -774,9 +821,10 @@
 
     function atualizarSininhoAluno() {
         const badge = document.getElementById("badge-notificacao-aluno");
+        const textoAulas = document.getElementById("texto-notif-aulas");
         const textoTarefas = document.getElementById("texto-notif-tarefas");
         const textoChat = document.getElementById("texto-notif-chat");
-        const total = qtdTarefasPendentes + qtdMensagensNaoLidas;
+        const total = qtdAulasNovas + qtdTarefasPendentes + qtdMensagensNaoLidas;
 
         if (badge) {
             if (total <= 0) {
@@ -785,6 +833,11 @@
                 badge.classList.remove("hidden");
                 badge.textContent = total > 99 ? "99+" : String(total);
             }
+        }
+        if (textoAulas) {
+            textoAulas.textContent = qtdAulasNovas > 0
+                ? `Você tem ${qtdAulasNovas} novo(s) material(is) de aula publicado(s).`
+                : "Nenhum material novo publicado.";
         }
         if (textoTarefas) {
             textoTarefas.textContent = qtdTarefasPendentes > 0
@@ -928,6 +981,14 @@
                     FalaCore.mostrarToast("Seu professor avaliou sua gravação no Laboratório!");
                 }
             })
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "materiais", filter: `aluno_id=eq.${perfilAluno.id}` }, () => {
+                carregarHistoricoAulas();
+                FalaCore.mostrarToast("Novo material de aula publicado pelo professor!");
+            })
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "tarefas", filter: `aluno_id=eq.${perfilAluno.id}` }, () => {
+                carregarLaboratorioFala();
+                FalaCore.mostrarToast("Nova atividade adicionada no Laboratório de Fala!");
+            })
             .subscribe();
     }
 
@@ -989,6 +1050,8 @@
 
         if (abaAlvo === "chat") {
             carregarMensagensChat();
+        } else if (abaAlvo === "aulas") {
+            marcarTodosMateriaisComoVistos();
         }
     }
 
