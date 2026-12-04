@@ -690,22 +690,52 @@
         mensagens.forEach((msg) => {
             const souEu = msg.enviado_por === perfilAluno.id;
             const wrapper = document.createElement("div");
-            wrapper.className = `flex flex-col w-full max-w-[82%] ${souEu ? "ml-auto items-end" : "mr-auto items-start"}`;
+            wrapper.className = `group flex flex-col w-full max-w-[82%] ${souEu ? "ml-auto items-end" : "mr-auto items-start"}`;
 
             const balao = document.createElement("div");
             balao.className = `p-3 rounded-2xl text-xs leading-relaxed ${souEu ? "bg-terracotta text-white rounded-br-none" : "bg-deepBlue text-softSand rounded-bl-none"}`;
             balao.textContent = msg.texto;
 
+            const rodape = document.createElement("div");
+            rodape.className = "flex items-center gap-2 mt-1 px-1";
+
             const hora = document.createElement("span");
-            hora.className = "text-[9px] text-darkSlate/40 mt-1 px-1";
+            hora.className = "text-[9px] text-darkSlate/40";
             hora.textContent = new Date(msg.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            rodape.appendChild(hora);
+
+            if (souEu) {
+                const btnApagar = document.createElement("button");
+                btnApagar.type = "button";
+                btnApagar.title = "Apagar mensagem";
+                btnApagar.className = "opacity-60 sm:opacity-0 sm:group-hover:opacity-100 text-darkSlate/40 hover:text-rose-600 transition-opacity text-[11px] leading-none";
+                btnApagar.innerHTML = `<i class="ph ph-trash"></i>`;
+                btnApagar.addEventListener("click", () => apagarMensagemAluno(msg.id));
+                rodape.appendChild(btnApagar);
+            }
 
             wrapper.appendChild(balao);
-            wrapper.appendChild(hora);
+            wrapper.appendChild(rodape);
             container.appendChild(wrapper);
         });
 
         container.scrollTop = container.scrollHeight;
+    }
+
+    async function apagarMensagemAluno(msgId) {
+        if (!confirm("Apagar esta mensagem?")) return;
+        try {
+            const { error } = await falaDb
+                .from("mensagens")
+                .update({ apagada: true })
+                .eq("id", msgId)
+                .eq("enviado_por", perfilAluno.id);
+            if (error) throw error;
+            FalaCore.mostrarToast("Mensagem apagada.");
+            await carregarMensagensChat();
+        } catch {
+            FalaCore.mostrarToast("Não foi possível apagar a mensagem.", "erro");
+        }
     }
 
     async function enviarMensagemAoProfessor(event) {
@@ -752,6 +782,11 @@
                     document.getElementById("badge-msg-professor")?.classList.remove("hidden");
                     document.getElementById("badge-mobile-chat")?.classList.remove("hidden");
                     FalaCore.mostrarToast("Nova mensagem do seu professor!");
+                }
+            })
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensagens", filter: `aluno_id=eq.${perfilAluno.id}` }, (payload) => {
+                if (payload.new?.apagada) {
+                    carregarMensagensChat();
                 }
             })
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "entregas", filter: `aluno_id=eq.${perfilAluno.id}` }, (payload) => {
