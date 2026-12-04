@@ -429,6 +429,35 @@
         </div>
     </div>
 
+    <!-- MODAL: AVISAR FALTA (SEM WHATSAPP) -->
+    <div id="modal-avisar-falta" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[1000]">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 text-darkSlate shadow-2xl">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Avisar Ausência</h3>
+                    <p id="subtitulo-avisar-falta" class="text-xs text-darkSlate/60 mt-0.5"></p>
+                </div>
+                <button type="button" id="btn-fechar-modal-falta" class="text-darkSlate/40 hover:text-darkSlate p-1">
+                    <i class="ph ph-x-bold text-lg"></i>
+                </button>
+            </div>
+
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-xs text-rose-900 leading-relaxed">
+                Seu professor será notificado automaticamente pelo portal. Esta opção apenas registra a falta (não consome crédito e não gera reposição automática).
+            </div>
+
+            <div class="space-y-1">
+                <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Motivo da Ausência (Opcional)</label>
+                <input type="text" id="input-motivo-falta" maxlength="300" placeholder="Ex: Reunião de emergência / Saúde" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
+            </div>
+
+            <div class="flex gap-3 pt-1">
+                <button type="button" id="btn-cancelar-falta" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Voltar</button>
+                <button type="button" id="btn-confirmar-falta" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Confirmar Falta</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <script src="js/aluno.js"></script>

@@ -824,9 +824,14 @@
                 <span class="bg-terracotta text-white text-[10px] font-montserrat font-black px-2.5 py-1 rounded-lg uppercase shrink-0">Preview Isolado</span>
                 <h3 id="titulo-preview-html" class="font-montserrat text-xs sm:text-sm font-black uppercase tracking-wide truncate">Material da Aula</h3>
             </div>
-            <button type="button" id="btn-fechar-preview-html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
-                <i class="ph ph-x-bold"></i> Fechar Visualizador
-            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" id="btn-abrir-preview-nova-aba" class="bg-terracotta hover:bg-[#c44e2d] text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+                    <i class="ph ph-arrow-square-out-bold"></i> Nova Aba (Meet)
+                </button>
+                <button type="button" id="btn-fechar-preview-html" class="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+                    <i class="ph ph-x-bold"></i> Fechar Visualizador
+                </button>
+            </div>
         </div>
         <iframe id="iframe-preview-html" sandbox="allow-scripts allow-modals" referrerpolicy="no-referrer" class="w-full flex-1 bg-white border-0" title="Visualizador seguro de aula HTML"></iframe>
     </div>

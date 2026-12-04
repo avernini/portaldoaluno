@@ -170,6 +170,10 @@
         document.getElementById("btn-preview-html")?.addEventListener("click", abrirPreviewFormularioAtual);
         document.getElementById("form-publicar-material")?.addEventListener("submit", publicarAulaHtml);
         document.getElementById("btn-fechar-preview-html")?.addEventListener("click", fecharPreviewHtml);
+        document.getElementById("btn-abrir-preview-nova-aba")?.addEventListener("click", () => {
+            const htmlAtual = document.getElementById("iframe-preview-html")?.srcdoc;
+            if (htmlAtual) abrirHtmlEmNovaAba(htmlAtual);
+        });
 
         // Laboratório de Fala
         document.getElementById("btn-toggle-nova-tarefa")?.addEventListener("click", () => {
@@ -1138,9 +1142,12 @@
                     </div>
                     <p class="text-[11px] text-darkSlate/55">${esc(dataExibicao)}${mat.resumo ? ` — ${esc(mat.resumo)}` : ""}</p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex items-center gap-2 shrink-0 flex-wrap">
                     <button type="button" class="btn-abrir-aula bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand text-[10px] font-bold px-3 py-2 rounded-xl uppercase flex items-center gap-1">
                         <i class="ph ph-eye-bold text-terracotta"></i> Abrir Aula
+                    </button>
+                    <button type="button" class="btn-apresentar-aba bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-bold px-3 py-2 rounded-xl uppercase flex items-center gap-1" title="Abrir isolada em nova guia para compartilhar no Google Meet">
+                        <i class="ph ph-arrow-square-out-bold text-terracotta"></i> Nova Aba (Meet)
                     </button>
                     <button type="button" class="btn-excluir-aula bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold px-3 py-2 rounded-xl uppercase">
                         Excluir
@@ -1148,13 +1155,21 @@
                 </div>
             `;
 
-            row.querySelector(".btn-abrir-aula")?.addEventListener("click", () => abrirMaterialArmazenado(mat));
+            row.querySelector(".btn-abrir-aula")?.addEventListener("click", () => abrirMaterialArmazenado(mat, false));
+            row.querySelector(".btn-apresentar-aba")?.addEventListener("click", () => abrirMaterialArmazenado(mat, true));
             row.querySelector(".btn-excluir-aula")?.addEventListener("click", () => excluirMaterialPublicado(mat));
             container.appendChild(row);
         });
     }
 
-    async function abrirMaterialArmazenado(mat) {
+    function abrirHtmlEmNovaAba(htmlText) {
+        const blob = new Blob([htmlText], { type: "text/html;charset=utf-8" });
+        const blobUrl = URL.createObjectURL(blob);
+        window.open(blobUrl, "_blank", "noopener,noreferrer");
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    }
+
+    async function abrirMaterialArmazenado(mat, emNovaAba = false) {
         if (!mat.arquivo_path) {
             const urlExt = FalaCore.validarUrlHttps(mat.url_externa || mat.link_url);
             if (urlExt) window.open(urlExt, "_blank", "noopener,noreferrer");
@@ -1164,7 +1179,11 @@
             const { data: blob, error } = await falaDb.storage.from("materiais").download(mat.arquivo_path);
             if (error || !blob) throw error;
             const htmlText = await blob.text();
-            abrirVisualizadorHtml(mat.titulo || mat.tema, htmlText);
+            if (emNovaAba) {
+                abrirHtmlEmNovaAba(htmlText);
+            } else {
+                abrirVisualizadorHtml(mat.titulo || mat.tema, htmlText);
+            }
         } catch {
             FalaCore.mostrarToast("Não foi possível carregar o arquivo HTML da aula.", "erro");
         }
@@ -2035,7 +2054,10 @@
             const tr = document.createElement("tr");
             tr.className = aula.eh_quinta_semana ? "bg-amber-50/50" : "hover:bg-alabaster/40";
             tr.innerHTML = `
-                <td class="p-3.5 font-bold text-deepBlue capitalize">${esc(dataFmt)} • <span class="text-terracotta">${esc(horaFmt)}</span></td>
+                <td class="p-3.5 font-bold text-deepBlue capitalize">
+                    ${esc(dataFmt)} • <span class="text-terracotta">${esc(horaFmt)}</span>
+                    ${aula.motivo_cancelamento ? `<p class="text-[10px] font-normal text-darkSlate/65 normal-case mt-0.5">Motivo: ${esc(aula.motivo_cancelamento)}</p>` : ""}
+                </td>
                 <td class="p-3.5">
                     ${aula.eh_quinta_semana
                         ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">5ª Semana</span>`

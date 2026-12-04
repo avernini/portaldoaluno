@@ -127,11 +127,15 @@
         document.getElementById("btn-salvar-foto")?.addEventListener("click", salvarFotoPerfil);
         document.getElementById("btn-remover-foto")?.addEventListener("click", removerFotoPerfil);
 
-        // Modal de Reagendamento (Regra 3h)
+        // Modal de Reagendamento (Regra 3h) e Aviso de Falta
         document.getElementById("btn-fechar-modal-reagendar")?.addEventListener("click", fecharModalReagendar);
         document.getElementById("btn-cancelar-reagendar")?.addEventListener("click", fecharModalReagendar);
         document.getElementById("btn-concluir-modal-reagendar")?.addEventListener("click", fecharModalReagendar);
         document.getElementById("btn-confirmar-reagendar")?.addEventListener("click", confirmarReagendamento3h);
+
+        document.getElementById("btn-fechar-modal-falta")?.addEventListener("click", fecharModalAvisarFalta);
+        document.getElementById("btn-cancelar-falta")?.addEventListener("click", fecharModalAvisarFalta);
+        document.getElementById("btn-confirmar-falta")?.addEventListener("click", confirmarAvisoFalta);
     }
 
     // =========================================================================
@@ -1161,7 +1165,7 @@
                     <span class="text-xs font-black text-deepBlue capitalize">${esc(dataFmt)} • ${esc(horaFmt)}</span>
                     <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}">${esc(badge.txt)}</span>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                     ${ehFuturaAgendada && faltaMais3h && temCredito
                         ? `<button type="button" class="btn-reagendar-aula bg-white hover:bg-terracotta hover:text-white text-terracotta border border-terracotta/40 text-[10px] font-black px-3 py-1.5 rounded-xl uppercase transition-colors">Reagendar (-1 Crédito)</button>`
                         : ehFuturaAgendada && !faltaMais3h
@@ -1169,6 +1173,10 @@
                             : ehFuturaAgendada && !temCredito
                                 ? `<span class="text-[10px] text-darkSlate/45 font-semibold">Sem créditos no mês</span>`
                                 : ""
+                    }
+                    ${ehFuturaAgendada
+                        ? `<button type="button" class="btn-avisar-falta bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase transition-colors">Avisar Falta</button>`
+                        : ""
                     }
                     ${aula.status === "remarcada" && linkAgendamentoDocente
                         ? `<a href="${esc(linkAgendamentoDocente)}" target="_blank" rel="noopener noreferrer" class="bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase flex items-center gap-1"><i class="ph ph-calendar-plus-bold text-terracotta"></i> Agendar Reposição</a>`
@@ -1178,6 +1186,7 @@
             `;
 
             row.querySelector(".btn-reagendar-aula")?.addEventListener("click", () => abrirModalReagendar(aula, `${dataFmt} às ${horaFmt}`));
+            row.querySelector(".btn-avisar-falta")?.addEventListener("click", () => abrirModalAvisarFalta(aula, `${dataFmt} às ${horaFmt}`));
             container.appendChild(row);
         });
     }
@@ -1237,6 +1246,47 @@
         } finally {
             btn.disabled = false;
             btn.textContent = "Confirmar (-1 Crédito)";
+        }
+    }
+
+    let aulaParaAvisarFalta = null;
+
+    function abrirModalAvisarFalta(aula, textoData) {
+        aulaParaAvisarFalta = aula;
+        document.getElementById("subtitulo-avisar-falta").textContent = textoData;
+        document.getElementById("input-motivo-falta").value = "";
+        document.getElementById("modal-avisar-falta").classList.remove("hidden");
+    }
+
+    function fecharModalAvisarFalta() {
+        document.getElementById("modal-avisar-falta").classList.add("hidden");
+        aulaParaAvisarFalta = null;
+    }
+
+    async function confirmarAvisoFalta() {
+        if (!aulaParaAvisarFalta) return;
+        const btn = document.getElementById("btn-confirmar-falta");
+        if (btn.disabled) return;
+
+        const motivo = FalaCore.limparTextoLinhaUnica(document.getElementById("input-motivo-falta").value, 300) || null;
+        btn.disabled = true;
+        btn.textContent = "ENVIANDO...";
+
+        try {
+            const { error } = await falaDb.rpc("avisar_falta_aluno", {
+                p_aula_id: aulaParaAvisarFalta.id,
+                p_motivo: motivo
+            });
+            if (error) throw new Error(error.message || "Não foi possível registrar a falta.");
+
+            FalaCore.mostrarToast("Ausência avisada ao professor!");
+            fecharModalAvisarFalta();
+            await Promise.all([carregarCreditosEProgramacao(), carregarMensagensChat()]);
+        } catch (err) {
+            FalaCore.mostrarToast(err.message || "Erro ao registrar ausência.", "erro");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Confirmar Falta";
         }
     }
 })();
