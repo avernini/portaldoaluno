@@ -85,7 +85,7 @@
             sb?.classList.toggle("flex");
         });
 
-        document.querySelectorAll(".nav-btn-aluno").forEach((btn) => {
+        document.querySelectorAll(".nav-btn-aluno, .nav-btn-mobile").forEach((btn) => {
             btn.addEventListener("click", () => {
                 alternarAbaAluno(btn.dataset.aba);
                 if (window.innerWidth < 1024) {
@@ -309,13 +309,19 @@
         const pendentes = cacheTarefas.filter((t) => !idsTarefasEntregues.has(t.id));
 
         const badgeMenu = document.getElementById("badge-tarefas-pendentes");
+        const badgeMobile = document.getElementById("badge-mobile-tarefas");
         if (pendentes.length > 0) {
             badgeMenu.textContent = String(pendentes.length);
             badgeMenu.classList.remove("hidden");
+            if (badgeMobile) {
+                badgeMobile.textContent = String(pendentes.length);
+                badgeMobile.classList.remove("hidden");
+            }
             document.getElementById("atalho-lab-titulo").textContent = `${pendentes.length} Prática(s) Aguardando Sua Voz`;
             document.getElementById("atalho-lab-desc").textContent = `Próximo desafio: "${pendentes[0].titulo}".`;
         } else {
             badgeMenu.classList.add("hidden");
+            badgeMobile?.classList.add("hidden");
             document.getElementById("atalho-lab-titulo").textContent = "Laboratório em Dia!";
             document.getElementById("atalho-lab-desc").textContent = "Você não possui gravações pendentes no momento.";
         }
@@ -655,6 +661,7 @@
             marcarMensagensProfessorComoLidas(mensagens || []);
         } else if (temNaoLida) {
             document.getElementById("badge-msg-professor")?.classList.remove("hidden");
+            document.getElementById("badge-mobile-chat")?.classList.remove("hidden");
         }
     }
 
@@ -667,6 +674,7 @@
             await falaDb.from("mensagens").update({ lida: true }).in("id", idsNaoLidas);
         }
         document.getElementById("badge-msg-professor")?.classList.add("hidden");
+        document.getElementById("badge-mobile-chat")?.classList.add("hidden");
     }
 
     function renderMensagensChatAluno(mensagens) {
@@ -742,6 +750,7 @@
                 carregarMensagensChat();
                 if (payload.new?.enviado_por !== perfilAluno.id && abaAtual !== "chat") {
                     document.getElementById("badge-msg-professor")?.classList.remove("hidden");
+                    document.getElementById("badge-mobile-chat")?.classList.remove("hidden");
                     FalaCore.mostrarToast("Nova mensagem do seu professor!");
                 }
             })
@@ -780,6 +789,10 @@
                     icone.classList.add("text-slate-400", "group-hover:text-white");
                 }
             }
+            const btnMobile = document.getElementById(`btn-mobile-${aba}`);
+            if (btnMobile) {
+                btnMobile.className = "nav-btn-mobile relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-softSand/65 hover:text-white transition-colors font-semibold";
+            }
         });
 
         const target = document.getElementById(`aba-${abaAlvo}`);
@@ -799,6 +812,11 @@
                 iconeAtivo.classList.remove("text-slate-400", "group-hover:text-white");
                 iconeAtivo.classList.add("text-terracotta");
             }
+        }
+
+        const btnMobileAtivo = document.getElementById(`btn-mobile-${abaAlvo}`);
+        if (btnMobileAtivo) {
+            btnMobileAtivo.className = "nav-btn-mobile relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-terracotta transition-colors font-bold";
         }
 
         if (abaAlvo === "chat") {

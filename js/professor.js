@@ -183,6 +183,7 @@
             carregarEntregasPendentes(),
             carregarMateriaisPublicados()
         ]);
+        await atualizarIndicadoresMensagensNaoLidas();
     }
 
     async function carregarAlunosEConvites() {
@@ -1381,7 +1382,36 @@
 
         if (naoLidasIds.length > 0) {
             await falaDb.from("mensagens").update({ lida: true }).in("id", naoLidasIds);
+            await atualizarIndicadoresMensagensNaoLidas();
         }
+    }
+
+    async function atualizarIndicadoresMensagensNaoLidas() {
+        if (!idProfessorLogado) return;
+        const { data, error } = await falaDb
+            .from("mensagens")
+            .select("aluno_id")
+            .eq("recebido_por", idProfessorLogado)
+            .eq("lida", false)
+            .eq("apagada", false);
+
+        if (error) return;
+        const alunosComNaoLida = new Set((data || []).map((m) => m.aluno_id));
+        const badgeMenu = document.getElementById("badge-chat-nao-lido");
+        if (alunosComNaoLida.size > 0) {
+            badgeMenu?.classList.remove("hidden");
+        } else {
+            badgeMenu?.classList.add("hidden");
+        }
+
+        document.querySelectorAll('[id^="dot-nao-lida-"]').forEach((dot) => {
+            const alunoId = dot.id.replace("dot-nao-lida-", "");
+            if (alunosComNaoLida.has(alunoId)) {
+                dot.classList.remove("hidden");
+            } else {
+                dot.classList.add("hidden");
+            }
+        });
     }
 
     function renderBaloesChat(mensagens) {

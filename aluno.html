@@ -131,7 +131,7 @@
         </aside>
 
         <!-- CONTEÚDO PRINCIPAL -->
-        <main class="flex-1 overflow-y-auto p-5 lg:p-10 bg-alabaster flex flex-col">
+        <main class="flex-1 overflow-y-auto p-5 pb-24 lg:p-10 lg:pb-10 bg-alabaster flex flex-col">
 
             <!-- 1. ABA MEU ESPAÇO (INÍCIO) -->
             <div id="aba-inicio" class="space-y-8 max-w-6xl">
@@ -269,6 +269,32 @@
 
         </main>
     </div>
+
+    <!-- BARRA DE NAVEGAÇÃO INFERIOR MOBILE -->
+    <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-deepBlue border-t border-softSand/15 px-2 py-1.5 flex items-center justify-around z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.25)]">
+        <button type="button" data-aba="inicio" id="btn-mobile-inicio" class="nav-btn-mobile flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-terracotta transition-colors">
+            <i class="ph ph-compass text-xl mobile-nav-icon"></i>
+            <span class="text-[10px] font-bold tracking-wide">Início</span>
+        </button>
+        <button type="button" data-aba="aulas" id="btn-mobile-aulas" class="nav-btn-mobile flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-softSand/65 hover:text-white transition-colors">
+            <i class="ph ph-books text-xl mobile-nav-icon"></i>
+            <span class="text-[10px] font-semibold tracking-wide">Aulas</span>
+        </button>
+        <button type="button" data-aba="laboratorio" id="btn-mobile-laboratorio" class="nav-btn-mobile relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-softSand/65 hover:text-white transition-colors">
+            <div class="relative">
+                <i class="ph ph-microphone-stage text-xl mobile-nav-icon"></i>
+                <span id="badge-mobile-tarefas" class="hidden absolute -top-1 -right-2.5 bg-terracotta text-white text-[9px] font-black rounded-full min-w-[15px] h-[15px] px-1 leading-[15px] text-center">0</span>
+            </div>
+            <span class="text-[10px] font-semibold tracking-wide">Fala</span>
+        </button>
+        <button type="button" data-aba="chat" id="btn-mobile-chat" class="nav-btn-mobile relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-softSand/65 hover:text-white transition-colors">
+            <div class="relative">
+                <i class="ph ph-chat-circle-text text-xl mobile-nav-icon"></i>
+                <span id="badge-mobile-chat" class="hidden absolute -top-0.5 -right-1.5 w-2.5 h-2.5 rounded-full bg-terracotta ring-2 ring-deepBlue"></span>
+            </div>
+            <span class="text-[10px] font-semibold tracking-wide">Chat</span>
+        </button>
+    </nav>
 
     <!-- MODAL TELA CHEIA: VISUALIZADOR ISOLADO DA AULA HTML -->
     <div id="modal-aula-html-aluno" class="hidden fixed inset-0 bg-deepBlue/95 backdrop-blur-xs flex flex-col z-[1000]">
