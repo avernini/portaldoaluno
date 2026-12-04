@@ -69,6 +69,32 @@
         <div class="flex items-center gap-4">
             <span id="aluno-badge-cefr" class="bg-terracotta/20 border border-terracotta/50 text-terracotta font-montserrat font-black text-[10px] px-3 py-1 rounded-full uppercase tracking-wider">Nível A1</span>
 
+            <!-- Sininho de Notificações -->
+            <div class="relative group cursor-pointer p-1.5">
+                <button type="button" id="btn-sininho-aluno" class="relative text-softSand group-hover:text-white transition-colors flex items-center" title="Notificações">
+                    <i class="ph ph-bell text-xl"></i>
+                    <div id="badge-notificacao-aluno" class="hidden absolute -top-1 -right-1.5 bg-rose-600 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 leading-4 text-center">0</div>
+                </button>
+                <div class="absolute right-0 top-full pt-2 w-72 hidden group-hover:block text-xs text-darkSlate z-[9999]">
+                    <div class="bg-white border border-softSand rounded-2xl shadow-xl overflow-hidden">
+                        <div class="p-3 border-b border-softSand bg-alabaster/50 flex justify-between items-center">
+                            <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Notificações</span>
+                            <span class="text-[9px] bg-terracotta text-alabaster px-1.5 py-0.5 rounded font-bold uppercase">Portal FALA</span>
+                        </div>
+                        <div class="divide-y divide-softSand/50 text-left">
+                            <button type="button" id="notif-item-tarefas" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
+                                <i class="ph ph-microphone-stage-bold text-base text-terracotta shrink-0 mt-0.5"></i>
+                                <span id="texto-notif-tarefas" class="font-medium text-darkSlate leading-snug">Nenhuma prática pendente no momento.</span>
+                            </button>
+                            <button type="button" id="notif-item-chat" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
+                                <i class="ph ph-chat-circle-text-bold text-base text-deepBlue shrink-0 mt-0.5"></i>
+                                <span id="texto-notif-chat" class="font-medium text-darkSlate leading-snug">Nenhuma mensagem não lida do professor.</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="flex items-center gap-3 border-l border-white/10 pl-4">
                 <div class="text-right hidden sm:block">
                     <p id="aluno-header-nome" class="text-xs font-bold text-alabaster leading-none uppercase tracking-wide">Estudante</p>

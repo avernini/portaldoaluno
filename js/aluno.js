@@ -18,6 +18,8 @@
     let cacheTarefas = [];
     let cacheEntregas = [];
     let abaAtual = "inicio";
+    let qtdTarefasPendentes = 0;
+    let qtdMensagensNaoLidas = 0;
 
     // Controle de gravação ativa no navegador
     let mediaRecorderAtivo = null;
@@ -103,6 +105,15 @@
 
         document.getElementById("btn-atalho-ver-historico")?.addEventListener("click", () => alternarAbaAluno("aulas"));
         document.getElementById("btn-atalho-ir-lab")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
+        document.getElementById("btn-sininho-aluno")?.addEventListener("click", () => {
+            if (qtdTarefasPendentes === 0 && qtdMensagensNaoLidas > 0) {
+                alternarAbaAluno("chat");
+            } else {
+                alternarAbaAluno("laboratorio");
+            }
+        });
+        document.getElementById("notif-item-tarefas")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
+        document.getElementById("notif-item-chat")?.addEventListener("click", () => alternarAbaAluno("chat"));
 
         document.getElementById("btn-logout-aluno")?.addEventListener("click", async () => {
             pararMicrofoneSeAtivo();
@@ -342,6 +353,8 @@
 
         const idsTarefasEntregues = new Set(cacheEntregas.map((e) => e.tarefa_id));
         const pendentes = cacheTarefas.filter((t) => !idsTarefasEntregues.has(t.id));
+        qtdTarefasPendentes = pendentes.length;
+        atualizarSininhoAluno();
 
         const badgeMenu = document.getElementById("badge-tarefas-pendentes");
         const badgeMobile = document.getElementById("badge-mobile-tarefas");
@@ -711,12 +724,44 @@
         if (error) return;
         renderMensagensChatAluno(mensagens || []);
 
-        const temNaoLida = (mensagens || []).some((m) => m.recebido_por === perfilAluno.id && !m.lida);
+        const naoLidas = (mensagens || []).filter((m) => m.recebido_por === perfilAluno.id && !m.lida);
         if (abaAtual === "chat") {
+            qtdMensagensNaoLidas = 0;
+            atualizarSininhoAluno();
             marcarMensagensProfessorComoLidas(mensagens || []);
-        } else if (temNaoLida) {
-            document.getElementById("badge-msg-professor")?.classList.remove("hidden");
-            document.getElementById("badge-mobile-chat")?.classList.remove("hidden");
+        } else {
+            qtdMensagensNaoLidas = naoLidas.length;
+            atualizarSininhoAluno();
+            if (naoLidas.length > 0) {
+                document.getElementById("badge-msg-professor")?.classList.remove("hidden");
+                document.getElementById("badge-mobile-chat")?.classList.remove("hidden");
+            }
+        }
+    }
+
+    function atualizarSininhoAluno() {
+        const badge = document.getElementById("badge-notificacao-aluno");
+        const textoTarefas = document.getElementById("texto-notif-tarefas");
+        const textoChat = document.getElementById("texto-notif-chat");
+        const total = qtdTarefasPendentes + qtdMensagensNaoLidas;
+
+        if (badge) {
+            if (total <= 0) {
+                badge.classList.add("hidden");
+            } else {
+                badge.classList.remove("hidden");
+                badge.textContent = total > 99 ? "99+" : String(total);
+            }
+        }
+        if (textoTarefas) {
+            textoTarefas.textContent = qtdTarefasPendentes > 0
+                ? `Você tem ${qtdTarefasPendentes} prática(s) pendente(s) no Laboratório.`
+                : "Nenhuma prática pendente no momento.";
+        }
+        if (textoChat) {
+            textoChat.textContent = qtdMensagensNaoLidas > 0
+                ? `Você tem ${qtdMensagensNaoLidas} mensagem(ns) não lida(s) do professor.`
+                : "Nenhuma mensagem não lida do professor.";
         }
     }
 
