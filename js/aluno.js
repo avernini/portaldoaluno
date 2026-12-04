@@ -21,6 +21,10 @@
     let timerGravacaoInterval = null;
     const gravacoesPorTarefa = new Map(); // tarefaId -> { blob, url, mimeType, ext }
 
+    // Controle de upload de foto de perfil
+    let arquivoFotoSelecionado = null;
+    let urlPreviewFotoTemp = null;
+
     // =========================================================================
     // INICIALIZAÇÃO E CONTROLE DE ACESSO DO ALUNO
     // =========================================================================
@@ -103,6 +107,20 @@
 
         document.getElementById("btn-fechar-aula-modal-aluno")?.addEventListener("click", fecharModalAulaHtml);
         document.getElementById("form-chat-aluno")?.addEventListener("submit", enviarMensagemAoProfessor);
+
+        // Menu e modal de Foto de Perfil
+        document.getElementById("wrapper-avatar-aluno")?.addEventListener("click", (e) => {
+            if (e.target.closest("#menu-avatar-aluno")) return;
+            document.getElementById("menu-avatar-aluno")?.classList.toggle("hidden");
+        });
+        document.getElementById("btn-abrir-modal-foto")?.addEventListener("click", abrirModalFotoPerfil);
+        document.getElementById("btn-fechar-modal-foto")?.addEventListener("click", fecharModalFotoPerfil);
+        document.getElementById("btn-escolher-foto")?.addEventListener("click", () => {
+            document.getElementById("input-foto-perfil")?.click();
+        });
+        document.getElementById("input-foto-perfil")?.addEventListener("change", gerenciarSelecaoFotoPerfil);
+        document.getElementById("btn-salvar-foto")?.addEventListener("click", salvarFotoPerfil);
+        document.getElementById("btn-remover-foto")?.addEventListener("click", removerFotoPerfil);
     }
 
     // =========================================================================
@@ -121,13 +139,7 @@
             document.getElementById("sidebar-objetivo-aluno").textContent = perfilAluno.objetivo;
         }
 
-        const avatarSeguro = FalaCore.validarUrlAvatar(perfilAluno.avatar_url);
-        if (avatarSeguro) {
-            const img = document.getElementById("aluno-header-avatar");
-            img.src = avatarSeguro;
-            img.classList.remove("hidden");
-            document.getElementById("aluno-avatar-fallback").classList.add("hidden");
-        }
+        atualizarAvatarNoHeader();
 
         // Próxima Aula e Sala Ao Vivo
         const txtHorario = document.getElementById("txt-proximo-horario");
@@ -791,6 +803,184 @@
 
         if (abaAlvo === "chat") {
             carregarMensagensChat();
+        }
+    }
+
+    // =========================================================================
+    // 5. FOTO DE PERFIL DO ALUNO (BUCKET PRIVADO/PÚBLICO 'avatars')
+    // =========================================================================
+    const TIPOS_FOTO_PERMITIDOS = Object.freeze({
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+    });
+    const PREFIXO_BUCKET_AVATARS = `${FalaCore.SUPABASE_URL}/storage/v1/object/public/avatars/`;
+
+    function atualizarAvatarNoHeader() {
+        const img = document.getElementById("aluno-header-avatar");
+        const fallback = document.getElementById("aluno-avatar-fallback");
+        const avatarSeguro = FalaCore.validarUrlAvatar(perfilAluno?.avatar_url);
+
+        if (avatarSeguro) {
+            img.src = avatarSeguro;
+            img.classList.remove("hidden");
+            fallback.classList.add("hidden");
+        } else {
+            img.removeAttribute("src");
+            img.classList.add("hidden");
+            fallback.classList.remove("hidden");
+        }
+    }
+
+    function extrairPathBucketAvatars(avatarUrl) {
+        if (!avatarUrl || typeof avatarUrl !== "string") return null;
+        if (!avatarUrl.startsWith(PREFIXO_BUCKET_AVATARS)) return null;
+        const pathSemQuery = avatarUrl.slice(PREFIXO_BUCKET_AVATARS.length).split("?")[0];
+        return pathSemQuery || null;
+    }
+
+    function abrirModalFotoPerfil() {
+        document.getElementById("menu-avatar-aluno")?.classList.add("hidden");
+        arquivoFotoSelecionado = null;
+        if (urlPreviewFotoTemp) {
+            URL.revokeObjectURL(urlPreviewFotoTemp);
+            urlPreviewFotoTemp = null;
+        }
+        document.getElementById("input-foto-perfil").value = "";
+        document.getElementById("btn-salvar-foto").disabled = true;
+
+        const imgPreview = document.getElementById("preview-foto-img");
+        const fallbackPreview = document.getElementById("preview-foto-fallback");
+        const nomeBase = FalaCore.limparTextoLinhaUnica(perfilAluno?.nome || "A", 50);
+        fallbackPreview.textContent = nomeBase.charAt(0).toUpperCase() || "A";
+
+        const avatarAtual = FalaCore.validarUrlAvatar(perfilAluno?.avatar_url);
+        const btnRemover = document.getElementById("btn-remover-foto");
+        if (avatarAtual) {
+            imgPreview.src = avatarAtual;
+            imgPreview.classList.remove("hidden");
+            fallbackPreview.classList.add("hidden");
+            btnRemover.classList.remove("hidden");
+        } else {
+            imgPreview.removeAttribute("src");
+            imgPreview.classList.add("hidden");
+            fallbackPreview.classList.remove("hidden");
+            btnRemover.classList.add("hidden");
+        }
+
+        document.getElementById("modal-foto-perfil-aluno").classList.remove("hidden");
+    }
+
+    function fecharModalFotoPerfil() {
+        if (urlPreviewFotoTemp) {
+            URL.revokeObjectURL(urlPreviewFotoTemp);
+            urlPreviewFotoTemp = null;
+        }
+        arquivoFotoSelecionado = null;
+        document.getElementById("modal-foto-perfil-aluno").classList.add("hidden");
+    }
+
+    function gerenciarSelecaoFotoPerfil(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (!TIPOS_FOTO_PERMITIDOS[file.type]) {
+            FalaCore.mostrarToast("Formato inválido. Use apenas JPG, PNG ou WebP.", "erro");
+            event.target.value = "";
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            FalaCore.mostrarToast("A imagem deve ter no máximo 2 MB.", "erro");
+            event.target.value = "";
+            return;
+        }
+
+        if (urlPreviewFotoTemp) URL.revokeObjectURL(urlPreviewFotoTemp);
+        urlPreviewFotoTemp = URL.createObjectURL(file);
+        arquivoFotoSelecionado = file;
+
+        const imgPreview = document.getElementById("preview-foto-img");
+        imgPreview.src = urlPreviewFotoTemp;
+        imgPreview.classList.remove("hidden");
+        document.getElementById("preview-foto-fallback").classList.add("hidden");
+        document.getElementById("btn-salvar-foto").disabled = false;
+    }
+
+    async function salvarFotoPerfil() {
+        if (!arquivoFotoSelecionado || !perfilAluno?.id) return;
+        const btn = document.getElementById("btn-salvar-foto");
+        if (btn.disabled) return;
+
+        const ext = TIPOS_FOTO_PERMITIDOS[arquivoFotoSelecionado.type] || "jpg";
+        const novoPath = `${perfilAluno.id}/avatar-${Date.now()}.${ext}`;
+        const pathAntigo = extrairPathBucketAvatars(perfilAluno.avatar_url);
+
+        btn.disabled = true;
+        btn.textContent = "ENVIANDO FOTO...";
+
+        try {
+            const { error: uploadError } = await falaDb.storage
+                .from("avatars")
+                .upload(novoPath, arquivoFotoSelecionado, {
+                    contentType: arquivoFotoSelecionado.type,
+                    upsert: false
+                });
+
+            if (uploadError) throw uploadError;
+
+            const { data: pubData } = falaDb.storage.from("avatars").getPublicUrl(novoPath);
+            const novaUrl = FalaCore.validarUrlAvatar(pubData?.publicUrl);
+            if (!novaUrl) throw new Error("URL de avatar inválida.");
+
+            const { error: dbError } = await falaDb
+                .from("perfis")
+                .update({ avatar_url: novaUrl })
+                .eq("id", perfilAluno.id);
+
+            if (dbError) throw dbError;
+
+            if (pathAntigo) {
+                await falaDb.storage.from("avatars").remove([pathAntigo]);
+            }
+
+            perfilAluno.avatar_url = novaUrl;
+            atualizarAvatarNoHeader();
+            fecharModalFotoPerfil();
+            FalaCore.mostrarToast("Foto de perfil atualizada com sucesso!");
+        } catch {
+            FalaCore.mostrarToast("Não foi possível salvar sua foto. Tente novamente.", "erro");
+            btn.disabled = false;
+        } finally {
+            btn.textContent = "Salvar Foto";
+        }
+    }
+
+    async function removerFotoPerfil() {
+        if (!perfilAluno?.id) return;
+        const btn = document.getElementById("btn-remover-foto");
+        const pathAntigo = extrairPathBucketAvatars(perfilAluno.avatar_url);
+        btn.disabled = true;
+
+        try {
+            const { error } = await falaDb
+                .from("perfis")
+                .update({ avatar_url: null })
+                .eq("id", perfilAluno.id);
+
+            if (error) throw error;
+
+            if (pathAntigo) {
+                await falaDb.storage.from("avatars").remove([pathAntigo]);
+            }
+
+            perfilAluno.avatar_url = null;
+            atualizarAvatarNoHeader();
+            fecharModalFotoPerfil();
+            FalaCore.mostrarToast("Foto removida.");
+        } catch {
+            FalaCore.mostrarToast("Não foi possível remover a foto.", "erro");
+        } finally {
+            btn.disabled = false;
         }
     }
 })();

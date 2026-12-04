@@ -535,13 +535,21 @@
                 .join("");
 
             const statusAtual = aluno.status || "ativo";
+            const avatarAluno = FalaCore.validarUrlAvatar(aluno.avatar_url);
+            const inicialAluno = esc((aluno.nome || aluno.email || "A").charAt(0).toUpperCase());
 
             card.innerHTML = `
                 <div class="flex items-start justify-between gap-2 border-b border-softSand pb-3">
-                    <div class="flex flex-col min-w-0">
-                        <h3 class="font-montserrat text-sm font-black text-deepBlue uppercase tracking-wide leading-tight truncate">${esc(aluno.nome || "Aguardando Cadastro")}</h3>
-                        <span class="text-[10px] text-darkSlate/55 truncate">${esc(aluno.email)}</span>
-                        ${aluno.whatsapp ? `<span class="text-[10px] font-semibold text-terracotta mt-0.5">${esc(aluno.whatsapp)}</span>` : ""}
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${avatarAluno
+                            ? `<img src="${esc(avatarAluno)}" alt="Foto" class="w-10 h-10 rounded-full object-cover border border-softSand shrink-0 bg-alabaster">`
+                            : `<div class="w-10 h-10 rounded-full bg-deepBlue text-white font-montserrat font-black text-xs flex items-center justify-center shrink-0">${inicialAluno}</div>`
+                        }
+                        <div class="flex flex-col min-w-0">
+                            <h3 class="font-montserrat text-sm font-black text-deepBlue uppercase tracking-wide leading-tight truncate">${esc(aluno.nome || "Aguardando Cadastro")}</h3>
+                            <span class="text-[10px] text-darkSlate/55 truncate">${esc(aluno.email)}</span>
+                            ${aluno.whatsapp ? `<span class="text-[10px] font-semibold text-terracotta mt-0.5">${esc(aluno.whatsapp)}</span>` : ""}
+                        </div>
                     </div>
                     <div class="shrink-0">${badgeHTML}</div>
                 </div>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co wss://vdijidtfmlskqyaxjlqx.supabase.co; img-src 'self' data: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co; media-src 'self' blob: https://vdijidtfmlskqyaxjlqx.supabase.co; frame-src 'self' blob: data:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://unpkg.com; connect-src 'self' https://vdijidtfmlskqyaxjlqx.supabase.co wss://vdijidtfmlskqyaxjlqx.supabase.co; img-src 'self' data: blob: https://lh3.googleusercontent.com https://vdijidtfmlskqyaxjlqx.supabase.co; media-src 'self' blob: https://vdijidtfmlskqyaxjlqx.supabase.co; frame-src 'self' blob: data:;">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Espaço do Aluno - Método FALA</title>
 
@@ -74,11 +74,14 @@
                     <p id="aluno-header-nome" class="text-xs font-bold text-alabaster leading-none uppercase tracking-wide">Estudante</p>
                     <span class="text-[9px] font-medium text-softSand/50 uppercase tracking-widest">Jornada Ativa</span>
                 </div>
-                <div class="relative group cursor-pointer p-1">
+                <div class="relative group cursor-pointer p-1" id="wrapper-avatar-aluno">
                     <div id="aluno-avatar-fallback" class="w-9 h-9 rounded-full bg-terracotta text-white font-montserrat font-black text-xs flex items-center justify-center border-2 border-softSand/30">A</div>
                     <img id="aluno-header-avatar" alt="Foto do Aluno" class="hidden w-9 h-9 rounded-full object-cover border-2 border-terracotta bg-darkSlate">
-                    <div class="absolute right-0 top-full pt-2 w-44 hidden group-hover:block z-[9999]">
-                        <div class="bg-white border border-softSand rounded-xl shadow-lg text-xs font-semibold py-1.5 text-darkSlate">
+                    <div id="menu-avatar-aluno" class="absolute right-0 top-full pt-2 w-48 hidden group-hover:block z-[9999]">
+                        <div class="bg-white border border-softSand rounded-xl shadow-lg text-xs font-semibold py-1.5 text-darkSlate divide-y divide-softSand/50">
+                            <button type="button" id="btn-abrir-modal-foto" class="w-full text-left px-4 py-2.5 hover:bg-alabaster text-deepBlue flex items-center gap-2 transition-colors">
+                                <i class="ph ph-camera-bold text-base text-terracotta"></i> Alterar Foto
+                            </button>
                             <button type="button" id="btn-logout-aluno" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 transition-colors">
                                 <i class="ph ph-sign-out-bold text-base"></i> Sair da Conta
                             </button>
@@ -279,6 +282,42 @@
             </button>
         </div>
         <iframe id="iframe-aula-aluno" sandbox="allow-scripts allow-modals" referrerpolicy="no-referrer" class="w-full flex-1 bg-white border-0" title="Aula interativa Método FALA"></iframe>
+    </div>
+
+    <!-- MODAL: FOTO DE PERFIL DO ALUNO -->
+    <div id="modal-foto-perfil-aluno" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[1000]">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-5 text-darkSlate shadow-2xl">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Foto de Perfil</h3>
+                    <p class="text-[11px] text-darkSlate/60">JPG, PNG ou WebP até 2 MB</p>
+                </div>
+                <button type="button" id="btn-fechar-modal-foto" class="text-darkSlate/40 hover:text-darkSlate p-1">
+                    <i class="ph ph-x-bold text-lg"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center gap-4 py-2">
+                <div class="relative">
+                    <div id="preview-foto-fallback" class="w-24 h-24 rounded-full bg-terracotta text-white font-montserrat font-black text-2xl flex items-center justify-center border-4 border-softSand">A</div>
+                    <img id="preview-foto-img" alt="Pré-visualização da foto" class="hidden w-24 h-24 rounded-full object-cover border-4 border-terracotta bg-darkSlate shadow-md">
+                </div>
+
+                <input type="file" id="input-foto-perfil" accept="image/jpeg,image/png,image/webp" class="hidden">
+                <button type="button" id="btn-escolher-foto" class="bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 transition-colors">
+                    <i class="ph ph-image-bold text-base text-terracotta"></i> Escolher Imagem
+                </button>
+            </div>
+
+            <div class="flex flex-col gap-2 pt-1">
+                <button type="button" id="btn-salvar-foto" disabled class="w-full bg-deepBlue disabled:opacity-40 hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3.5 rounded-xl uppercase tracking-wider transition-all">
+                    Salvar Foto
+                </button>
+                <button type="button" id="btn-remover-foto" class="hidden w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs py-2.5 rounded-xl uppercase tracking-wider transition-colors">
+                    Remover Foto Atual
+                </button>
+            </div>
+        </div>
     </div>
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
