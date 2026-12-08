@@ -227,6 +227,57 @@
         window.location.replace("index.html?logout=1");
     }
 
+    function hojeIsoLocal() {
+        const d = new Date();
+        const ano = d.getFullYear();
+        const mes = String(d.getMonth() + 1).padStart(2, "0");
+        const dia = String(d.getDate()).padStart(2, "0");
+        return `${ano}-${mes}-${dia}`;
+    }
+
+    function hojeBrLocal() {
+        const [ano, mes, dia] = hojeIsoLocal().split("-");
+        return `${dia}/${mes}/${ano}`;
+    }
+
+    function dataBrParaIso(valor) {
+        if (!valor || typeof valor !== "string") return null;
+        const limpo = valor.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(limpo)) return limpo;
+        const m = limpo.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!m) return null;
+        const dia = parseInt(m[1], 10);
+        const mes = parseInt(m[2], 10);
+        const ano = parseInt(m[3], 10);
+        const dt = new Date(ano, mes - 1, dia);
+        if (dt.getFullYear() !== ano || dt.getMonth() !== mes - 1 || dt.getDate() !== dia) {
+            return null;
+        }
+        return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+    }
+
+    function formatarDataBr(valor) {
+        if (!valor || typeof valor !== "string") return "";
+        const limpo = valor.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(limpo)) {
+            return limpo.split("-").reverse().join("/");
+        }
+        const dt = new Date(limpo);
+        if (Number.isNaN(dt.getTime())) return "";
+        return dt.toLocaleDateString("pt-BR");
+    }
+
+    function aplicarMascaraDataBr(input) {
+        if (!input) return;
+        let v = input.value.replace(/\D/g, "").slice(0, 8);
+        if (v.length > 4) {
+            v = `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}`;
+        } else if (v.length > 2) {
+            v = `${v.slice(0, 2)}/${v.slice(2)}`;
+        }
+        input.value = v;
+    }
+
     window.FalaCore = Object.freeze({
         SUPABASE_URL,
         SUPABASE_ANON_KEY,
@@ -245,6 +296,11 @@
         mostrarToast,
         criarClienteSupabase,
         gerarParNonce,
-        encerrarSessao
+        encerrarSessao,
+        hojeIsoLocal,
+        hojeBrLocal,
+        dataBrParaIso,
+        formatarDataBr,
+        aplicarMascaraDataBr
     });
 })();

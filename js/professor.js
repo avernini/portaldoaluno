@@ -40,12 +40,16 @@
 
         const inputDataAula = document.getElementById("data-aula-material");
         if (inputDataAula) {
-            inputDataAula.value = new Date().toISOString().slice(0, 10);
+            inputDataAula.value = FalaCore.hojeBrLocal();
         }
         const inputProgInicio = document.getElementById("prog-data-inicio");
         if (inputProgInicio) {
-            inputProgInicio.value = new Date().toISOString().slice(0, 10);
+            inputProgInicio.value = FalaCore.hojeBrLocal();
         }
+        ["data-aula-material", "prog-data-inicio", "tarefa-prazo", "diario-data-aula"].forEach((id) => {
+            const el = document.getElementById(id);
+            el?.addEventListener("input", () => FalaCore.aplicarMascaraDataBr(el));
+        });
 
         try {
             const { data: { session }, error: sessionError } = await falaDb.auth.getSession();
@@ -739,7 +743,7 @@
         document.getElementById("diag-frustracao").textContent = aluno.frustracao ? `"${aluno.frustracao}"` : "";
 
         const inputDataRel = document.getElementById("diario-data-aula");
-        if (inputDataRel) inputDataRel.value = new Date().toISOString().slice(0, 10);
+        if (inputDataRel) inputDataRel.value = FalaCore.hojeBrLocal();
 
         document.getElementById("modal-diario-aluno").classList.remove("hidden");
         carregarRelatoriosEvolucaoPrivada(aluno.id);
@@ -824,7 +828,12 @@
         const btn = document.getElementById("btn-salvar-relatorio-aula");
         if (btn.disabled) return;
 
-        const dataAula = document.getElementById("diario-data-aula").value || new Date().toISOString().slice(0, 10);
+        const dataAulaRaw = document.getElementById("diario-data-aula").value.trim();
+        const dataAula = dataAulaRaw ? FalaCore.dataBrParaIso(dataAulaRaw) : FalaCore.hojeIsoLocal();
+        if (!dataAula) {
+            FalaCore.mostrarToast("Informe a data da aula no formato DD/MM/AAAA.", "aviso");
+            return;
+        }
         const nota = parseInt(document.getElementById("diario-nota-fluencia").value, 10) || 3;
         const conquistas = FalaCore.limparTextoMultilinha(document.getElementById("diario-conquistas").value, 2000) || null;
         const ajustes = FalaCore.limparTextoMultilinha(document.getElementById("diario-pontos-ajuste").value, 2000) || null;
@@ -1035,13 +1044,13 @@
 
         const alunoId = document.getElementById("select-aluno-material").value;
         const numeroAula = Math.max(1, parseInt(document.getElementById("numero-aula-material").value, 10) || 1);
-        const dataAula = document.getElementById("data-aula-material").value;
+        const dataAula = FalaCore.dataBrParaIso(document.getElementById("data-aula-material").value);
         const titulo = FalaCore.limparTextoLinhaUnica(document.getElementById("tema-aula-material").value, 200);
         const resumo = FalaCore.limparTextoLinhaUnica(document.getElementById("resumo-aula-material").value, 500) || null;
         const htmlConteudo = obterConteudoHtmlAtual();
 
         if (!alunoId || !titulo || !dataAula) {
-            FalaCore.mostrarToast("Preencha o aluno, número, data e título da aula.", "aviso");
+            FalaCore.mostrarToast("Preencha o aluno, número, título e uma data válida (DD/MM/AAAA).", "aviso");
             return;
         }
         if (!htmlConteudo) {
@@ -1262,8 +1271,13 @@
         const alunoId = document.getElementById("tarefa-aluno-id").value;
         const titulo = FalaCore.limparTextoLinhaUnica(document.getElementById("tarefa-titulo").value, 200);
         const descricao = FalaCore.limparTextoMultilinha(document.getElementById("tarefa-descricao").value, 3000);
-        const prazoRaw = document.getElementById("tarefa-prazo").value;
-        const prazo = prazoRaw ? new Date(`${prazoRaw}T23:59:59`).toISOString() : null;
+        const prazoRaw = document.getElementById("tarefa-prazo").value.trim();
+        const prazoIso = prazoRaw ? FalaCore.dataBrParaIso(prazoRaw) : null;
+        if (prazoRaw && !prazoIso) {
+            FalaCore.mostrarToast("Informe o prazo no formato DD/MM/AAAA.", "aviso");
+            return;
+        }
+        const prazo = prazoIso ? new Date(`${prazoIso}T23:59:59`).toISOString() : null;
 
         if (!alunoId || !titulo || !descricao) {
             FalaCore.mostrarToast("Informe aluno, título e instruções da prática.", "aviso");
@@ -2099,11 +2113,11 @@
 
     async function gerarProgramacao4Semanas() {
         const alunoId = document.getElementById("select-aluno-programacao")?.value;
-        const dataInicioStr = document.getElementById("prog-data-inicio")?.value;
+        const dataInicioStr = FalaCore.dataBrParaIso(document.getElementById("prog-data-inicio")?.value || "");
         const qtdMeses = Math.min(12, Math.max(1, parseInt(document.getElementById("prog-meses")?.value, 10) || 3));
 
         if (!alunoId || !dataInicioStr) {
-            FalaCore.mostrarToast("Selecione o aluno e a data inicial.", "aviso");
+            FalaCore.mostrarToast("Selecione o aluno e informe a data inicial (DD/MM/AAAA).", "aviso");
             return;
         }
 

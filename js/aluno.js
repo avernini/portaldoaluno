@@ -474,7 +474,7 @@
         }
 
         pendentes.forEach((tarefa) => {
-            const prazoFmt = tarefa.prazo ? new Date(tarefa.prazo).toLocaleDateString("pt-BR") : null;
+            const prazoFmt = tarefa.prazo ? FalaCore.formatarDataBr(tarefa.prazo) : null;
             const card = document.createElement("div");
             card.className = "bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-5";
             card.innerHTML = `
