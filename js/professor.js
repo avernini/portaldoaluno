@@ -450,8 +450,9 @@
                 const btnX = document.createElement("button");
                 btnX.type = "button";
                 btnX.title = "Dispensar aviso";
-                btnX.className = "shrink-0 opacity-60 hover:opacity-100 p-0.5 rounded transition-opacity";
-                btnX.innerHTML = `<i class="ph ph-x-bold text-xs"></i>`;
+                btnX.setAttribute("aria-label", "Dispensar aviso");
+                btnX.className = "shrink-0 opacity-70 hover:opacity-100 hover:bg-black/10 px-1.5 py-0.5 rounded text-xs font-black leading-none transition-all cursor-pointer";
+                btnX.textContent = "✕";
                 btnX.addEventListener("click", () => {
                     dispensarAlertaRadar(al.id);
                     item.remove();
