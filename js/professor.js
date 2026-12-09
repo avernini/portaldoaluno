@@ -362,19 +362,19 @@
         alunosAtivos.forEach((a) => {
             const nome = a.nome || a.email;
             if (!a.cadastro_concluido) {
-                alertas.push({ tipo: "amber", texto: `${nome} ainda não preencheu o diagnóstico inicial.` });
+                alertas.push({ id: `diag:${a.id}`, tipo: "amber", texto: `${nome} ainda não preencheu o diagnóstico inicial.` });
             }
             if ((a.faltas_seguidas || 0) >= 2) {
-                alertas.push({ tipo: "rose", texto: `${nome} acumula ${a.faltas_seguidas} faltas seguidas.` });
+                alertas.push({ id: `faltas:${a.id}:${a.faltas_seguidas}`, tipo: "rose", texto: `${nome} acumula ${a.faltas_seguidas} faltas seguidas.` });
             }
             const concluidas = Number(a.aulas_concluidas) || 0;
             const total = Number(a.total_aulas_contrato) || 24;
             if (total - concluidas <= 2 && total > 0) {
                 pacotesTerminando++;
-                alertas.push({ tipo: "amber", texto: `Pacote de ${nome} próximo do fim (${concluidas}/${total}).` });
+                alertas.push({ id: `pacote:${a.id}:${concluidas}:${total}`, tipo: "amber", texto: `Pacote de ${nome} próximo do fim (${concluidas}/${total}).` });
             }
             if (a.status_financeiro === "Atrasado") {
-                alertas.push({ tipo: "rose", texto: `Mensalidade em atraso: ${nome}.` });
+                alertas.push({ id: `fin:${a.id}:${a.status_financeiro}`, tipo: "rose", texto: `Mensalidade em atraso: ${nome}.` });
             }
         });
         qtdPacotesTerminandoProf = pacotesTerminando;
@@ -412,6 +412,7 @@
                 const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
                 const motivo = f.motivo_cancelamento ? ` — ${f.motivo_cancelamento}` : "";
                 alertas.unshift({
+                    id: `falta:${f.aluno_id}:${f.data_hora}`,
                     tipo: "rose",
                     texto: `Aviso de falta: ${nome} (${dataFmt} às ${horaFmt})${motivo}.`
                 });
@@ -422,6 +423,7 @@
                 const nome = mapaAlunosAtivos.get(t.aluno_id);
                 if (!nome || idsEntregues.has(t.id)) return;
                 alertas.push({
+                    id: `tarefa:${t.id}`,
                     tipo: "amber",
                     texto: `Tarefa atrasada: ${nome} — "${t.titulo}" (prazo ${FalaCore.formatarDataBr(t.prazo)}).`
                 });
@@ -430,17 +432,57 @@
             // Mantém alertas locais caso falhe consulta extra
         }
 
+        const dispensados = obterRadarDispensados();
+        const alertasVisiveis = alertas.filter((al) => !dispensados.has(al.id));
+
         containerRadar.innerHTML = "";
-        if (alertas.length === 0) {
+        if (alertasVisiveis.length === 0) {
             containerRadar.innerHTML = `<p class="text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">Tudo em ordem com seus alunos!</p>`;
         } else {
-            alertas.slice(0, 10).forEach((al) => {
+            alertasVisiveis.slice(0, 10).forEach((al) => {
                 const cor = al.tipo === "rose" ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-amber-50 border-amber-200 text-amber-800";
                 const item = document.createElement("div");
-                item.className = `p-3 rounded-xl border ${cor} font-semibold leading-snug`;
-                item.textContent = al.texto;
+                item.className = `p-3 rounded-xl border ${cor} font-semibold leading-snug flex items-start justify-between gap-2`;
+
+                const span = document.createElement("span");
+                span.textContent = al.texto;
+
+                const btnX = document.createElement("button");
+                btnX.type = "button";
+                btnX.title = "Dispensar aviso";
+                btnX.className = "shrink-0 opacity-60 hover:opacity-100 p-0.5 rounded transition-opacity";
+                btnX.innerHTML = `<i class="ph ph-x-bold text-xs"></i>`;
+                btnX.addEventListener("click", () => {
+                    dispensarAlertaRadar(al.id);
+                    item.remove();
+                    if (containerRadar.children.length === 0) {
+                        containerRadar.innerHTML = `<p class="text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">Tudo em ordem com seus alunos!</p>`;
+                    }
+                });
+
+                item.appendChild(span);
+                item.appendChild(btnX);
                 containerRadar.appendChild(item);
             });
+        }
+    }
+
+    function obterRadarDispensados() {
+        try {
+            const raw = localStorage.getItem("fala_radar_dispensados");
+            return new Set(raw ? JSON.parse(raw) : []);
+        } catch {
+            return new Set();
+        }
+    }
+
+    function dispensarAlertaRadar(id) {
+        try {
+            const lista = Array.from(obterRadarDispensados());
+            if (!lista.includes(id)) lista.push(id);
+            localStorage.setItem("fala_radar_dispensados", JSON.stringify(lista.slice(-200)));
+        } catch {
+            // Ignora erro de localStorage
         }
     }
 
