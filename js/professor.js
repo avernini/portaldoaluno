@@ -17,6 +17,7 @@
     let idAlunoAtivoChat = null;
     let qtdMensagensNaoLidasProf = 0;
     let primeiroAlunoNaoLidoId = null;
+    let qtdPacotesTerminandoProf = 0;
     let entregaSelecionadaModal = null;
     let alunoSelecionadoDiario = null;
     let alunoSelecionadoCredito = null;
@@ -48,7 +49,7 @@
         if (inputProgInicio) {
             inputProgInicio.value = FalaCore.hojeBrLocal();
         }
-        ["data-aula-material", "prog-data-inicio", "tarefa-prazo", "diario-data-aula"].forEach((id) => {
+        ["data-aula-material", "prog-data-inicio", "tarefa-prazo", "diario-data-aula", "recesso1-inicio", "recesso1-fim", "recesso2-inicio", "recesso2-fim"].forEach((id) => {
             const el = document.getElementById(id);
             if (!el) return;
             el.addEventListener("input", () => FalaCore.aplicarMascaraDataBr(el));
@@ -61,6 +62,7 @@
                 });
             }
         });
+        carregarRecessosSalvos();
 
         try {
             const { data: { session }, error: sessionError } = await falaDb.auth.getSession();
@@ -142,12 +144,15 @@
                 alternarAbaProfessor("laboratorio");
             } else if (qtdMensagensNaoLidasProf > 0) {
                 irParaChatNaoLido();
+            } else if (qtdPacotesTerminandoProf > 0) {
+                alternarAbaProfessor("visao-geral");
             } else {
                 alternarAbaProfessor("laboratorio");
             }
         });
         document.getElementById("notif-prof-lab")?.addEventListener("click", () => alternarAbaProfessor("laboratorio"));
         document.getElementById("notif-prof-chat")?.addEventListener("click", irParaChatNaoLido);
+        document.getElementById("notif-prof-pacotes")?.addEventListener("click", () => alternarAbaProfessor("visao-geral"));
 
         // Logout
         document.getElementById("btn-logout-professor")?.addEventListener("click", async () => {
@@ -243,6 +248,8 @@
         document.getElementById("btn-salvar-link-agendamento")?.addEventListener("click", salvarLinkAgendamentoDocente);
         document.getElementById("select-aluno-programacao")?.addEventListener("change", carregarProgramacaoAluno);
         document.getElementById("btn-gerar-programacao")?.addEventListener("click", gerarProgramacao4Semanas);
+        document.getElementById("btn-salvar-recessos")?.addEventListener("click", salvarRecessosProfessor);
+        document.getElementById("btn-aplicar-recessos-existentes")?.addEventListener("click", aplicarRecessosAulasExistentes);
         document.getElementById("btn-fechar-modal-credito")?.addEventListener("click", fecharModalCredito);
         document.getElementById("btn-cancelar-credito")?.addEventListener("click", fecharModalCredito);
         document.getElementById("form-dar-credito")?.addEventListener("submit", concederCreditoExtraAluno);
@@ -351,6 +358,7 @@
         }
 
         const alertas = [];
+        let pacotesTerminando = 0;
         alunosAtivos.forEach((a) => {
             const nome = a.nome || a.email;
             if (!a.cadastro_concluido) {
@@ -362,12 +370,15 @@
             const concluidas = Number(a.aulas_concluidas) || 0;
             const total = Number(a.total_aulas_contrato) || 24;
             if (total - concluidas <= 2 && total > 0) {
+                pacotesTerminando++;
                 alertas.push({ tipo: "amber", texto: `Pacote de ${nome} próximo do fim (${concluidas}/${total}).` });
             }
             if (a.status_financeiro === "Atrasado") {
                 alertas.push({ tipo: "rose", texto: `Mensalidade em atraso: ${nome}.` });
             }
         });
+        qtdPacotesTerminandoProf = pacotesTerminando;
+        atualizarSininho();
 
         containerRadar.innerHTML = "";
         if (alertas.length === 0) {
@@ -1439,10 +1450,12 @@
     function atualizarSininho() {
         const qtdLab = cacheEntregasPendentes.length;
         const qtdChat = qtdMensagensNaoLidasProf;
-        const total = qtdLab + qtdChat;
+        const qtdPacotes = qtdPacotesTerminandoProf;
+        const total = qtdLab + qtdChat + qtdPacotes;
         const badge = document.getElementById("badge-notificacao");
         const textoLab = document.getElementById("texto-notificacao-dropdown");
         const textoChat = document.getElementById("texto-notificacao-chat-prof");
+        const textoPacotes = document.getElementById("texto-notificacao-pacotes-prof");
 
         if (badge) {
             if (total <= 0) {
@@ -1461,6 +1474,11 @@
             textoChat.textContent = qtdChat > 0
                 ? `Você possui ${qtdChat} mensagem(ns) não lida(s) de alunos.`
                 : "Nenhuma mensagem não lida de alunos.";
+        }
+        if (textoPacotes) {
+            textoPacotes.textContent = qtdPacotes > 0
+                ? `${qtdPacotes} aluno(s) com pacote de aulas próximo do término.`
+                : "Nenhum pacote próximo do término.";
         }
     }
 
@@ -2185,8 +2203,12 @@
 
         // Busca datas já cadastradas para não duplicar
         const { data: existentes } = await falaDb.from("aulas").select("data_hora").eq("aluno_id", alunoId);
-        const datasExistentes = new Set((existentes || []).map((x) => new Date(x.data_hora).toISOString().slice(0, 10)));
+        const datasExistentes = new Set((existentes || []).map((x) => {
+            const d = new Date(x.data_hora);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        }));
 
+        const recessos = obterConfigRecessos(false);
         const [anoIni, mesIni, diaIni] = dataInicioStr.split("-").map((n) => parseInt(n, 10));
         const cursor = new Date(anoIni, mesIni - 1, 1, hrs, mins, 0, 0);
         const dataCorteInicio = new Date(anoIni, mesIni - 1, diaIni, 0, 0, 0, 0);
@@ -2206,12 +2228,22 @@
                     const isoDate = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
                     if (!datasExistentes.has(isoDate)) {
                         const ehQuinta = ocorrencia >= 5;
+                        const infoRecesso = obterMotivoRecessoOuFeriado(isoDate, recessos);
+                        let status = "agendada";
+                        let resumo = null;
+                        if (infoRecesso) {
+                            status = "recesso_ferias";
+                            resumo = infoRecesso.motivo;
+                        } else if (ehQuinta) {
+                            status = "ferias_credito";
+                            resumo = "5ª semana do mês — Crédito reservado para Banco de Férias";
+                        }
                         novasAulas.push({
                             aluno_id: alunoId,
                             data_hora: cursor.toISOString(),
-                            status: ehQuinta ? "ferias_credito" : "agendada",
+                            status,
                             eh_quinta_semana: ehQuinta,
-                            resumo: ehQuinta ? "5ª semana do mês — Crédito reservado para Banco de Férias" : null
+                            resumo
                         });
                     }
                 }
@@ -2230,8 +2262,185 @@
             return;
         }
 
-        const qtdQuinta = novasAulas.filter((a) => a.eh_quinta_semana).length;
-        FalaCore.mostrarToast(`${novasAulas.length} datas geradas (${qtdQuinta} de 5ª semana para Férias)!`);
+        const qtdQuinta = novasAulas.filter((a) => a.eh_quinta_semana && a.status === "ferias_credito").length;
+        const qtdRecesso = novasAulas.filter((a) => a.status === "recesso_ferias").length;
+        FalaCore.mostrarToast(`${novasAulas.length} datas geradas (${qtdQuinta} de 5ª semana, ${qtdRecesso} de recesso/feriado)!`);
+        await carregarProgramacaoAluno();
+    }
+
+    function calcularPascoa(ano) {
+        const a = ano % 19;
+        const b = Math.floor(ano / 100);
+        const c = ano % 100;
+        const d = Math.floor(b / 4);
+        const e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4);
+        const k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const mes = Math.floor((h + l - 7 * m + 114) / 31);
+        const dia = ((h + l - 7 * m + 114) % 31) + 1;
+        return new Date(ano, mes - 1, dia);
+    }
+
+    function formatarIsoLocalDate(dt) {
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    }
+
+    function obterFeriadoNacionalBr(isoDate) {
+        const [anoStr, mesStr, diaStr] = isoDate.split("-");
+        const ano = parseInt(anoStr, 10);
+        const mmdd = `${mesStr}-${diaStr}`;
+        const fixos = {
+            "01-01": "Confraternização Universal",
+            "04-21": "Tiradentes",
+            "05-01": "Dia do Trabalho",
+            "09-07": "Independência do Brasil",
+            "10-12": "Nossa Senhora Aparecida",
+            "11-02": "Finados",
+            "11-15": "Proclamação da República",
+            "11-20": "Dia da Consciência Negra",
+            "12-25": "Natal"
+        };
+        if (fixos[mmdd]) return `Feriado Nacional: ${fixos[mmdd]}`;
+
+        const pascoa = calcularPascoa(ano);
+        const deslocar = (dias) => {
+            const dt = new Date(pascoa.getTime());
+            dt.setDate(dt.getDate() + dias);
+            return formatarIsoLocalDate(dt);
+        };
+        if (isoDate === deslocar(-48)) return "Feriado Nacional: Carnaval (Segunda)";
+        if (isoDate === deslocar(-47)) return "Feriado Nacional: Carnaval (Terça)";
+        if (isoDate === deslocar(-2)) return "Feriado Nacional: Sexta-feira Santa";
+        if (isoDate === deslocar(60)) return "Feriado Nacional: Corpus Christi";
+        return null;
+    }
+
+    function obterConfigRecessos(validar = false) {
+        const lerPar = (idIni, idFim, nome) => {
+            const rawIni = document.getElementById(idIni)?.value.trim() || "";
+            const rawFim = document.getElementById(idFim)?.value.trim() || "";
+            if (!rawIni && !rawFim) return null;
+            const ini = FalaCore.dataBrParaIso(rawIni);
+            const fim = FalaCore.dataBrParaIso(rawFim);
+            if (!ini || !fim) {
+                if (validar) throw new Error(`Preencha início e término válidos (DD/MM/AAAA) no ${nome}.`);
+                return null;
+            }
+            if (ini > fim) {
+                if (validar) throw new Error(`A data inicial do ${nome} deve ser anterior ou igual ao término.`);
+                return null;
+            }
+            return { ini, fim, rawIni, rawFim };
+        };
+        return {
+            r1: lerPar("recesso1-inicio", "recesso1-fim", "Recesso 1"),
+            r2: lerPar("recesso2-inicio", "recesso2-fim", "Recesso 2")
+        };
+    }
+
+    function obterMotivoRecessoOuFeriado(isoDate, recessos) {
+        if (recessos?.r1 && isoDate >= recessos.r1.ini && isoDate <= recessos.r1.fim) {
+            return { tipo: "recesso", motivo: "Recesso 1 (Férias)" };
+        }
+        if (recessos?.r2 && isoDate >= recessos.r2.ini && isoDate <= recessos.r2.fim) {
+            return { tipo: "recesso", motivo: "Recesso 2 (Férias)" };
+        }
+        const feriado = obterFeriadoNacionalBr(isoDate);
+        if (feriado) {
+            return { tipo: "feriado", motivo: feriado };
+        }
+        return null;
+    }
+
+    function carregarRecessosSalvos() {
+        try {
+            const raw = localStorage.getItem("fala_recessos_docente");
+            if (!raw) return;
+            const dados = JSON.parse(raw);
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (!el || !val) return;
+                el.value = val;
+                el._flatpickr?.setDate(val, false, "d/m/Y");
+            };
+            setVal("recesso1-inicio", dados.r1Ini);
+            setVal("recesso1-fim", dados.r1Fim);
+            setVal("recesso2-inicio", dados.r2Ini);
+            setVal("recesso2-fim", dados.r2Fim);
+        } catch {
+            // Ignora erro de localStorage
+        }
+    }
+
+    function salvarRecessosProfessor(silencioso = false) {
+        try {
+            const cfg = obterConfigRecessos(true);
+            localStorage.setItem("fala_recessos_docente", JSON.stringify({
+                r1Ini: cfg.r1?.rawIni || "",
+                r1Fim: cfg.r1?.rawFim || "",
+                r2Ini: cfg.r2?.rawIni || "",
+                r2Fim: cfg.r2?.rawFim || ""
+            }));
+            if (!silencioso) {
+                FalaCore.mostrarToast("Períodos de recesso salvos!");
+            }
+            return cfg;
+        } catch (err) {
+            FalaCore.mostrarToast(err.message || "Datas de recesso inválidas.", "aviso");
+            return null;
+        }
+    }
+
+    async function aplicarRecessosAulasExistentes() {
+        const cfg = salvarRecessosProfessor(true);
+        if (!cfg) return;
+
+        const alunoId = document.getElementById("select-aluno-programacao")?.value;
+        if (!alunoId) {
+            FalaCore.mostrarToast("Selecione um aluno na programação para atualizar as aulas.", "aviso");
+            return;
+        }
+
+        const { data: aulas, error } = await falaDb
+            .from("aulas")
+            .select("id, data_hora, status, eh_quinta_semana, resumo")
+            .eq("aluno_id", alunoId)
+            .in("status", ["agendada", "recesso_ferias"]);
+
+        if (error || !aulas) {
+            FalaCore.mostrarToast("Não foi possível consultar as aulas deste aluno.", "erro");
+            return;
+        }
+
+        let atualizadas = 0;
+        for (const aula of aulas) {
+            const isoDate = formatarIsoLocalDate(new Date(aula.data_hora));
+            const info = obterMotivoRecessoOuFeriado(isoDate, cfg);
+            if (aula.status === "agendada" && info) {
+                const { error: upErr } = await falaDb
+                    .from("aulas")
+                    .update({ status: "recesso_ferias", resumo: info.motivo })
+                    .eq("id", aula.id);
+                if (!upErr) atualizadas++;
+            } else if (aula.status === "recesso_ferias" && !info && !aula.eh_quinta_semana) {
+                const { error: upErr } = await falaDb
+                    .from("aulas")
+                    .update({ status: "agendada", resumo: null })
+                    .eq("id", aula.id);
+                if (!upErr) atualizadas++;
+            }
+        }
+
+        FalaCore.mostrarToast(
+            atualizadas > 0
+                ? `${atualizadas} aula(s) atualizada(s) conforme os recessos e feriados!`
+                : "Nenhuma aula precisou ser alterada."
+        );
         await carregarProgramacaoAluno();
     }
 })();

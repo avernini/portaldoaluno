@@ -102,6 +102,10 @@
                                 <i class="ph ph-chat-circle-text-bold text-base text-deepBlue shrink-0 mt-0.5"></i>
                                 <span id="texto-notificacao-chat-prof" class="font-medium text-darkSlate leading-snug">Nenhuma mensagem não lida de alunos.</span>
                             </button>
+                            <button type="button" id="notif-prof-pacotes" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
+                                <i class="ph ph-warning-circle-bold text-base text-amber-600 shrink-0 mt-0.5"></i>
+                                <span id="texto-notificacao-pacotes-prof" class="font-medium text-darkSlate leading-snug">Nenhum pacote próximo do término.</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -302,6 +306,44 @@
                                 <button type="button" id="btn-gerar-programacao" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-[10px] px-3 py-2.5 rounded-xl uppercase tracking-wider">
                                     Gerar
                                 </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Configuração de Recessos (Recesso 1 e Recesso 2) + Feriados Nacionais -->
+                    <div class="bg-alabaster/70 border border-softSand rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <p class="text-[11px] font-black uppercase tracking-wider text-deepBlue flex items-center gap-1.5">
+                                    <i class="ph ph-sun-horizon-bold text-terracotta text-sm"></i> Períodos de Recesso (Férias) &amp; Feriados Nacionais
+                                </p>
+                                <p class="text-[10px] text-darkSlate/60">Feriados nacionais e os dois períodos de recesso abaixo são marcados automaticamente como <strong>Recesso / Férias</strong>.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" id="btn-salvar-recessos" class="bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] px-3.5 py-2 rounded-xl uppercase tracking-wider">
+                                    Salvar Recessos
+                                </button>
+                                <button type="button" id="btn-aplicar-recessos-existentes" class="bg-white hover:bg-softSand/60 text-deepBlue border border-softSand font-montserrat font-black text-[10px] px-3.5 py-2 rounded-xl uppercase tracking-wider" title="Atualiza as aulas já geradas deste aluno sem precisar apagar tudo">
+                                    Aplicar às Aulas Geradas
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="space-y-1">
+                                <label for="recesso1-inicio" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Recesso 1 • Início</label>
+                                <input type="text" id="recesso1-inicio" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-full text-xs bg-white border border-softSand rounded-xl px-3 py-2 text-deepBlue">
+                            </div>
+                            <div class="space-y-1">
+                                <label for="recesso1-fim" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Recesso 1 • Término</label>
+                                <input type="text" id="recesso1-fim" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-full text-xs bg-white border border-softSand rounded-xl px-3 py-2 text-deepBlue">
+                            </div>
+                            <div class="space-y-1">
+                                <label for="recesso2-inicio" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Recesso 2 • Início</label>
+                                <input type="text" id="recesso2-inicio" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-full text-xs bg-white border border-softSand rounded-xl px-3 py-2 text-deepBlue">
+                            </div>
+                            <div class="space-y-1">
+                                <label for="recesso2-fim" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Recesso 2 • Término</label>
+                                <input type="text" id="recesso2-fim" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-full text-xs bg-white border border-softSand rounded-xl px-3 py-2 text-deepBlue">
                             </div>
                         </div>
                     </div>
