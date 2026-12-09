@@ -284,7 +284,7 @@
                             <h2 class="font-montserrat text-sm font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
                                 <i class="ph ph-calendar-dots text-lg text-terracotta"></i> Programação de Aulas &amp; Banco de Férias (4 Semanas/Mês)
                             </h2>
-                            <p class="text-[11px] text-darkSlate/65 mt-0.5">Meses com 5 semanas reservam automaticamente a 5ª ocorrência no Banco de Férias para abater no seu recesso.</p>
+                            <p class="text-[11px] text-darkSlate/65 mt-0.5">Meses com 5 semanas reservam a 5ª ocorrência no Banco de Férias. Feriados e recessos estendem o calendário automaticamente até completar as aulas contratadas.</p>
                         </div>
                     </div>
 
@@ -300,9 +300,9 @@
                             <input type="text" id="prog-data-inicio" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5 text-deepBlue">
                         </div>
                         <div class="space-y-1">
-                            <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Meses a gerar</label>
+                            <label for="prog-meta-aulas" class="text-[10px] font-bold uppercase text-darkSlate/70 block">Aulas do Pacote</label>
                             <div class="flex gap-2">
-                                <input type="number" id="prog-meses" min="1" max="12" value="3" class="w-20 text-center text-xs font-bold bg-alabaster border border-softSand rounded-xl px-2 py-2.5 text-deepBlue">
+                                <input type="number" id="prog-meta-aulas" min="1" max="200" value="24" class="w-20 text-center text-xs font-bold bg-alabaster border border-softSand rounded-xl px-2 py-2.5 text-deepBlue">
                                 <button type="button" id="btn-gerar-programacao" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-[10px] px-3 py-2.5 rounded-xl uppercase tracking-wider">
                                     Gerar
                                 </button>

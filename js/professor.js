@@ -2085,6 +2085,12 @@
             return;
         }
 
+        const alunoSelecionado = cacheAlunos.find((a) => a.id === alunoId);
+        const inputMeta = document.getElementById("prog-meta-aulas");
+        if (inputMeta && alunoSelecionado) {
+            inputMeta.value = String(Math.max(1, Number(alunoSelecionado.total_aulas_contrato) || 24));
+        }
+
         const { data: aulas, error } = await falaDb
             .from("aulas")
             .select("*")
@@ -2183,7 +2189,7 @@
     async function gerarProgramacao4Semanas() {
         const alunoId = document.getElementById("select-aluno-programacao")?.value;
         const dataInicioStr = FalaCore.dataBrParaIso(document.getElementById("prog-data-inicio")?.value || "");
-        const qtdMeses = Math.min(12, Math.max(1, parseInt(document.getElementById("prog-meses")?.value, 10) || 3));
+        const metaAulas = Math.min(200, Math.max(1, parseInt(document.getElementById("prog-meta-aulas")?.value, 10) || 24));
 
         if (!alunoId || !dataInicioStr) {
             FalaCore.mostrarToast("Selecione o aluno e informe a data inicial (DD/MM/AAAA).", "aviso");
@@ -2201,23 +2207,32 @@
         const hrs = horaMatch ? parseInt(horaMatch[1], 10) : 9;
         const mins = horaMatch ? parseInt(horaMatch[2], 10) : 0;
 
-        // Busca datas já cadastradas para não duplicar
-        const { data: existentes } = await falaDb.from("aulas").select("data_hora").eq("aluno_id", alunoId);
-        const datasExistentes = new Set((existentes || []).map((x) => {
+        // Busca datas já cadastradas para não duplicar e contar aulas efetivas já garantidas
+        const { data: existentes } = await falaDb.from("aulas").select("data_hora, status").eq("aluno_id", alunoId);
+        const datasExistentes = new Set();
+        let efetivasTotal = 0;
+        const statusEfetivos = new Set(["agendada", "realizada", "reposicao"]);
+        (existentes || []).forEach((x) => {
             const d = new Date(x.data_hora);
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        }));
+            datasExistentes.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+            if (statusEfetivos.has(x.status)) efetivasTotal++;
+        });
+
+        if (efetivasTotal >= metaAulas) {
+            FalaCore.mostrarToast(`Este aluno já possui ${efetivasTotal} aula(s) efetiva(s) para o pacote de ${metaAulas}.`, "aviso");
+            return;
+        }
 
         const recessos = obterConfigRecessos(false);
         const [anoIni, mesIni, diaIni] = dataInicioStr.split("-").map((n) => parseInt(n, 10));
         const cursor = new Date(anoIni, mesIni - 1, 1, hrs, mins, 0, 0);
         const dataCorteInicio = new Date(anoIni, mesIni - 1, diaIni, 0, 0, 0, 0);
-        const dataFim = new Date(anoIni, mesIni - 1 + qtdMeses, 0, 23, 59, 59, 999);
+        const dataLimiteSeguranca = new Date(anoIni, mesIni - 1 + 24, 0, 23, 59, 59, 999);
 
         const contagemMesDia = new Map();
         const novasAulas = [];
 
-        while (cursor <= dataFim) {
+        while (cursor <= dataLimiteSeguranca && efetivasTotal < metaAulas) {
             const dow = cursor.getDay();
             if (diasSemana.includes(dow)) {
                 const chaveMesDia = `${cursor.getFullYear()}-${cursor.getMonth()}-${dow}`;
@@ -2237,6 +2252,8 @@
                         } else if (ehQuinta) {
                             status = "ferias_credito";
                             resumo = "5ª semana do mês — Crédito reservado para Banco de Férias";
+                        } else {
+                            efetivasTotal++;
                         }
                         novasAulas.push({
                             aluno_id: alunoId,
@@ -2252,7 +2269,7 @@
         }
 
         if (novasAulas.length === 0) {
-            FalaCore.mostrarToast("Todas as datas desse período já estão geradas.", "aviso");
+            FalaCore.mostrarToast("Todas as datas necessárias já estão geradas.", "aviso");
             return;
         }
 
@@ -2262,9 +2279,10 @@
             return;
         }
 
-        const qtdQuinta = novasAulas.filter((a) => a.eh_quinta_semana && a.status === "ferias_credito").length;
+        const qtdAgendadas = novasAulas.filter((a) => a.status === "agendada").length;
+        const qtdQuinta = novasAulas.filter((a) => a.status === "ferias_credito").length;
         const qtdRecesso = novasAulas.filter((a) => a.status === "recesso_ferias").length;
-        FalaCore.mostrarToast(`${novasAulas.length} datas geradas (${qtdQuinta} de 5ª semana, ${qtdRecesso} de recesso/feriado)!`);
+        FalaCore.mostrarToast(`${qtdAgendadas} aula(s) agendada(s) gerada(s) (+ ${qtdQuinta} de 5ª semana e ${qtdRecesso} de recesso/feriado)!`);
         await carregarProgramacaoAluno();
     }
 
