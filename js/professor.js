@@ -18,6 +18,8 @@
     let qtdMensagensNaoLidasProf = 0;
     let primeiroAlunoNaoLidoId = null;
     let qtdPacotesTerminandoProf = 0;
+    let cacheAlertasOperacionais = [];
+    let cacheNotificacoesAtivasProf = [];
     let cacheEventosGcalSemana = [];
     let gcalTokenClient = null;
     let entregaSelecionadaModal = null;
@@ -137,19 +139,16 @@
             }
         };
         document.getElementById("btn-sininho-ir-lab")?.addEventListener("click", () => {
-            if (cacheEntregasPendentes.length > 0) {
-                alternarAbaProfessor("laboratorio");
-            } else if (qtdMensagensNaoLidasProf > 0) {
-                irParaChatNaoLido();
-            } else if (qtdPacotesTerminandoProf > 0) {
-                alternarAbaProfessor("visao-geral");
+            if (cacheNotificacoesAtivasProf.length > 0 && typeof cacheNotificacoesAtivasProf[0].acao === "function") {
+                cacheNotificacoesAtivasProf[0].acao();
             } else {
-                alternarAbaProfessor("laboratorio");
+                alternarAbaProfessor("visao-geral");
             }
         });
-        document.getElementById("notif-prof-lab")?.addEventListener("click", () => alternarAbaProfessor("laboratorio"));
-        document.getElementById("notif-prof-chat")?.addEventListener("click", irParaChatNaoLido);
-        document.getElementById("notif-prof-pacotes")?.addEventListener("click", () => alternarAbaProfessor("visao-geral"));
+        document.getElementById("btn-limpar-notificacoes-prof")?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            limparNotificacoesProfessor();
+        });
 
         // Logout
         document.getElementById("btn-logout-professor")?.addEventListener("click", async () => {
@@ -462,6 +461,9 @@
         } catch {
             // Mantém alertas locais caso falhe consulta extra
         }
+
+        cacheAlertasOperacionais = alertas;
+        atualizarSininho();
 
         const dispensados = obterRadarDispensados();
         const alertasVisiveis = alertas.filter((al) => !dispensados.has(al.id));
@@ -1667,38 +1669,124 @@
         await renderFilaEntregas();
     }
 
+    const DOIS_DIAS_MS = 2 * 24 * 60 * 60 * 1000;
+
+    function obterNotifLimpasProf() {
+        try {
+            const raw = localStorage.getItem("fala_prof_notif_limpas");
+            const obj = raw ? JSON.parse(raw) : {};
+            const agora = Date.now();
+            const validos = {};
+            Object.entries(obj).forEach(([k, ts]) => {
+                if (typeof ts === "number" && (agora - ts) < DOIS_DIAS_MS) {
+                    validos[k] = ts;
+                }
+            });
+            return validos;
+        } catch {
+            return {};
+        }
+    }
+
+    function limparNotificacoesProfessor() {
+        try {
+            const limpas = obterNotifLimpasProf();
+            const agora = Date.now();
+            cacheNotificacoesAtivasProf.forEach((n) => {
+                limpas[n.id] = agora;
+            });
+            localStorage.setItem("fala_prof_notif_limpas", JSON.stringify(limpas));
+        } catch {
+            // Ignora erro de localStorage
+        }
+        atualizarSininho();
+        FalaCore.mostrarToast("Notificações limpas! O que não for resolvido volta em 2 dias.");
+    }
+
     function atualizarSininho() {
-        const qtdLab = cacheEntregasPendentes.length;
-        const qtdChat = qtdMensagensNaoLidasProf;
-        const qtdPacotes = qtdPacotesTerminandoProf;
-        const total = qtdLab + qtdChat + qtdPacotes;
+        const todas = [];
+
+        if (cacheEntregasPendentes.length > 0) {
+            todas.push({
+                id: `lab:${cacheEntregasPendentes.length}`,
+                icone: "ph-microphone-stage-bold text-terracotta",
+                texto: `Você possui ${cacheEntregasPendentes.length} gravação(ões) aguardando feedback no Laboratório.`,
+                acao: () => alternarAbaProfessor("laboratorio")
+            });
+        }
+
+        if (qtdMensagensNaoLidasProf > 0) {
+            todas.push({
+                id: `chat:${qtdMensagensNaoLidasProf}:${primeiroAlunoNaoLidoId || ""}`,
+                icone: "ph-chat-circle-text-bold text-deepBlue",
+                texto: `Você possui ${qtdMensagensNaoLidasProf} mensagem(ns) não lida(s) de alunos.`,
+                acao: () => {
+                    alternarAbaProfessor("caixa-entrada");
+                    if (primeiroAlunoNaoLidoId) {
+                        const aluno = cacheAlunos.find((a) => a.id === primeiroAlunoNaoLidoId);
+                        if (aluno) abrirChatAluno(aluno.id, aluno.nome || aluno.email);
+                    }
+                }
+            });
+        }
+
+        cacheAlertasOperacionais.forEach((al) => {
+            let acao = () => alternarAbaProfessor("visao-geral");
+            if (al.id.startsWith("fin:")) acao = () => alternarAbaProfessor("financeiro");
+            else if (al.id.startsWith("tarefa:")) acao = () => alternarAbaProfessor("laboratorio");
+
+            todas.push({
+                id: al.id,
+                icone: al.tipo === "rose" ? "ph-warning-octagon-bold text-rose-600" : "ph-warning-circle-bold text-amber-600",
+                texto: al.texto,
+                acao
+            });
+        });
+
+        const limpas = obterNotifLimpasProf();
+        const ativas = todas.filter((n) => !limpas[n.id]);
+        cacheNotificacoesAtivasProf = ativas;
+
         const badge = document.getElementById("badge-notificacao");
-        const textoLab = document.getElementById("texto-notificacao-dropdown");
-        const textoChat = document.getElementById("texto-notificacao-chat-prof");
-        const textoPacotes = document.getElementById("texto-notificacao-pacotes-prof");
+        const btnLimpar = document.getElementById("btn-limpar-notificacoes-prof");
+        const listaEl = document.getElementById("lista-notificacoes-prof");
 
         if (badge) {
-            if (total <= 0) {
+            if (ativas.length <= 0) {
                 badge.classList.add("hidden");
             } else {
                 badge.classList.remove("hidden");
-                badge.textContent = total > 99 ? "99+" : String(total);
+                badge.textContent = ativas.length > 99 ? "99+" : String(ativas.length);
             }
         }
-        if (textoLab) {
-            textoLab.textContent = qtdLab > 0
-                ? `Você possui ${qtdLab} gravação(ões) aguardando feedback no Laboratório.`
-                : "Nenhuma gravação aguardando feedback.";
+
+        if (btnLimpar) {
+            btnLimpar.classList.toggle("hidden", ativas.length === 0);
         }
-        if (textoChat) {
-            textoChat.textContent = qtdChat > 0
-                ? `Você possui ${qtdChat} mensagem(ns) não lida(s) de alunos.`
-                : "Nenhuma mensagem não lida de alunos.";
-        }
-        if (textoPacotes) {
-            textoPacotes.textContent = qtdPacotes > 0
-                ? `${qtdPacotes} aluno(s) com pacote de aulas próximo do término.`
-                : "Nenhum pacote próximo do término.";
+
+        if (listaEl) {
+            listaEl.innerHTML = "";
+            if (ativas.length === 0) {
+                listaEl.innerHTML = `<p class="p-3.5 text-center text-darkSlate/50 font-medium">Nenhuma notificação pendente.</p>`;
+            } else {
+                ativas.forEach((n) => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5";
+
+                    const icone = document.createElement("i");
+                    icone.className = `ph ${n.icone} text-base shrink-0 mt-0.5`;
+
+                    const span = document.createElement("span");
+                    span.className = "font-medium text-darkSlate leading-snug";
+                    span.textContent = n.texto;
+
+                    btn.appendChild(icone);
+                    btn.appendChild(span);
+                    btn.addEventListener("click", () => n.acao());
+                    listaEl.appendChild(btn);
+                });
+            }
         }
     }
 
