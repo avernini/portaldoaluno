@@ -1271,6 +1271,32 @@
         }
 
         renderProgramacaoAulasAluno();
+        atualizarBotaoAvisarFaltaCardPrincipal();
+    }
+
+    function atualizarBotaoAvisarFaltaCardPrincipal() {
+        const containerSala = document.getElementById("container-botao-sala");
+        if (!containerSala) return;
+        document.getElementById("btn-card-avisar-falta")?.remove();
+
+        const agoraMs = Date.now();
+        const proximaAula = cacheProgramacaoAulas.find(
+            (a) => a.status === "agendada" && new Date(a.data_hora).getTime() > agoraMs
+        );
+        if (!proximaAula) return;
+
+        const dt = new Date(proximaAula.data_hora);
+        const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+        const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+        const btnFalta = document.createElement("button");
+        btnFalta.type = "button";
+        btnFalta.id = "btn-card-avisar-falta";
+        btnFalta.className = "inline-flex items-center justify-center gap-2 bg-rose-500/20 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/35 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
+        btnFalta.innerHTML = `<i class="ph ph-calendar-x-bold text-base"></i> Avisar Falta`;
+        btnFalta.title = `Avisar ausência na aula de ${dataFmt} às ${horaFmt}`;
+        btnFalta.addEventListener("click", () => abrirModalAvisarFalta(proximaAula, `${dataFmt} às ${horaFmt}`));
+        containerSala.appendChild(btnFalta);
     }
 
     function renderProgramacaoAulasAluno() {
