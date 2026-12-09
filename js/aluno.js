@@ -47,7 +47,7 @@
 
             const { data: perfil, error: perfilError } = await falaDb
                 .from("perfis")
-                .select("id, email, tipo_usuario, nome, whatsapp, profissao, frustracao, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, link_contrato, aulas_concluidas, total_aulas_contrato, objetivo, status")
+                .select("id, email, tipo_usuario, nome, whatsapp, profissao, frustracao, avatar_url, cadastro_concluido, nivel_cefr, horario_fixo, link_aula, link_contrato, aulas_concluidas, total_aulas_contrato, objetivo, prazo_reposicao_dias, status")
                 .eq("id", session.user.id)
                 .maybeSingle();
 
@@ -214,7 +214,6 @@
 
         const containerSala = document.getElementById("container-botao-sala");
         const linkSala = FalaCore.validarUrlHttps(perfilAluno.link_aula, 500);
-        const linkContrato = FalaCore.validarUrlHttps(perfilAluno.link_contrato, 1000);
         containerSala.innerHTML = "";
         containerSala.className = "pt-2 flex flex-wrap items-center gap-3";
 
@@ -249,16 +248,6 @@
             }
         });
         containerSala.appendChild(btnMaterial);
-
-        if (linkContrato) {
-            const btnContrato = document.createElement("a");
-            btnContrato.href = linkContrato;
-            btnContrato.target = "_blank";
-            btnContrato.rel = "noopener noreferrer";
-            btnContrato.className = "inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-alabaster border border-white/15 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
-            btnContrato.innerHTML = `<i class="ph ph-file-text-bold text-base text-terracotta"></i> Meu Contrato`;
-            containerSala.appendChild(btnContrato);
-        }
 
         // Progresso do Pacote
         const concluidas = Math.max(0, Number(perfilAluno.aulas_concluidas) || 0);
@@ -1263,30 +1252,51 @@
         atualizarBotaoAvisarFaltaCardPrincipal();
     }
 
+    function calcularPrazoReposicao(aula) {
+        const diasPrazo = Math.max(1, Number(perfilAluno?.prazo_reposicao_dias) || 60);
+        const baseStr = aula.cancelada_em || aula.data_hora;
+        const dtBase = new Date(baseStr);
+        const dtLimite = new Date(dtBase.getTime() + diasPrazo * 24 * 60 * 60 * 1000);
+        const diasRestantes = Math.ceil((dtLimite.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+        return {
+            diasPrazo,
+            dtLimite,
+            limiteBr: dtLimite.toLocaleDateString("pt-BR"),
+            diasRestantes,
+            expirado: diasRestantes <= 0
+        };
+    }
+
     function atualizarBotaoAvisarFaltaCardPrincipal() {
         const containerSala = document.getElementById("container-botao-sala");
         if (!containerSala) return;
         document.getElementById("btn-card-avisar-falta")?.remove();
-        document.getElementById("btn-card-escolher-reposicao")?.remove();
 
         const agoraMs = Date.now();
         const tresHorasMs = 3 * 60 * 60 * 1000;
         const temCredito = (Number(saldoCreditosAluno.saldo) || 0) >= 1;
 
-        const remarcadaPendente = cacheProgramacaoAulas.find(
-            (a) => a.status === "remarcada" && !(a.resumo || "").includes("Reposição confirmada")
-        );
-        if (remarcadaPendente) {
-            const dtRem = new Date(remarcadaPendente.data_hora);
-            const dataRem = dtRem.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
-            const horaRem = dtRem.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-            const btnRep = document.createElement("button");
-            btnRep.type = "button";
-            btnRep.id = "btn-card-escolher-reposicao";
-            btnRep.className = "inline-flex items-center justify-center gap-2 bg-purple-500/25 hover:bg-purple-600 text-purple-100 hover:text-white border border-purple-400/40 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
-            btnRep.innerHTML = `<i class="ph ph-calendar-plus-bold text-base"></i> Escolher Horário Reposição`;
-            btnRep.addEventListener("click", () => abrirSeletorHorariosReposicao(remarcadaPendente, `${dataRem} às ${horaRem}`));
-            containerSala.appendChild(btnRep);
+        // Banner discreto de reposição pendente (fora dos 3 botões principais do card)
+        const banner = document.getElementById("banner-reposicao-pendente");
+        const textoBanner = document.getElementById("texto-banner-reposicao");
+        const btnBanner = document.getElementById("btn-banner-escolher-reposicao");
+        const remarcadaPendente = cacheProgramacaoAulas.find((a) => {
+            if (a.status !== "remarcada" || (a.resumo || "").includes("Reposição confirmada")) return false;
+            return !calcularPrazoReposicao(a).expirado;
+        });
+
+        if (banner && textoBanner && btnBanner) {
+            if (remarcadaPendente) {
+                const prazo = calcularPrazoReposicao(remarcadaPendente);
+                const dtRem = new Date(remarcadaPendente.data_hora);
+                const dataRem = dtRem.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+                const horaRem = dtRem.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                textoBanner.textContent = `Você tem uma aula remarcada (${dataRem}) para reagendar até ${prazo.limiteBr} (faltam ${prazo.diasRestantes} dia(s)).`;
+                btnBanner.onclick = () => abrirSeletorHorariosReposicao(remarcadaPendente, `${dataRem} às ${horaRem}`);
+                banner.classList.remove("hidden");
+            } else {
+                banner.classList.add("hidden");
+            }
         }
 
         const proximaAula = cacheProgramacaoAulas.find(
@@ -1302,16 +1312,16 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.id = "btn-card-avisar-falta";
-        if (podeReagendar) {
-            btn.className = "inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-terracotta text-alabaster hover:text-white border border-white/20 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
-            btn.innerHTML = `<i class="ph ph-calendar-x-bold text-base text-terracotta"></i> Não vou / Reagendar`;
-            btn.addEventListener("click", () => abrirModalReagendar(proximaAula, `${dataFmt} às ${horaFmt}`));
-        } else {
-            btn.className = "inline-flex items-center justify-center gap-2 bg-rose-500/20 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/35 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
-            btn.innerHTML = `<i class="ph ph-calendar-x-bold text-base"></i> Avisar Falta`;
-            btn.addEventListener("click", () => abrirModalAvisarFalta(proximaAula, `${dataFmt} às ${horaFmt}`));
-        }
+        btn.className = "inline-flex items-center justify-center gap-2 bg-rose-500/20 hover:bg-rose-600 text-rose-100 hover:text-white border border-rose-400/35 font-montserrat font-bold text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
+        btn.innerHTML = `<i class="ph ph-calendar-x-bold text-base"></i> Avisar Falta`;
         btn.title = `Aula de ${dataFmt} às ${horaFmt}`;
+        btn.addEventListener("click", () => {
+            if (podeReagendar) {
+                abrirModalReagendar(proximaAula, `${dataFmt} às ${horaFmt}`);
+            } else {
+                abrirModalAvisarFalta(proximaAula, `${dataFmt} às ${horaFmt}`);
+            }
+        });
         containerSala.appendChild(btn);
     }
 
@@ -1349,6 +1359,7 @@
             const faltaMais3h = (dt.getTime() - agoraMs) >= tresHorasMs;
             const ehFuturaAgendada = aula.status === "agendada" && dt.getTime() > agoraMs;
             const remarcadaSemReposicao = aula.status === "remarcada" && !(aula.resumo || "").includes("Reposição confirmada");
+            const prazoRep = remarcadaSemReposicao ? calcularPrazoReposicao(aula) : null;
 
             const row = document.createElement("div");
             row.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-softSand bg-alabaster/40";
@@ -1359,15 +1370,18 @@
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     ${ehFuturaAgendada && faltaMais3h && temCredito
-                        ? `<button type="button" class="btn-reagendar-aula bg-white hover:bg-terracotta hover:text-white text-terracotta border border-terracotta/40 text-[10px] font-black px-3 py-1.5 rounded-xl uppercase transition-colors">Não vou / Reagendar</button>`
+                        ? `<button type="button" class="btn-reagendar-aula bg-white hover:bg-terracotta hover:text-white text-terracotta border border-terracotta/40 text-[10px] font-black px-3 py-1.5 rounded-xl uppercase transition-colors">Avisar Falta / Reagendar</button>`
                         : ehFuturaAgendada
                             ? `<span class="text-[10px] text-darkSlate/45 font-semibold">${!faltaMais3h ? "Menos de 3h" : "Sem créditos"}</span>
                                <button type="button" class="btn-avisar-falta bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase transition-colors">Avisar Falta</button>`
                             : ""
                     }
-                    ${remarcadaSemReposicao
-                        ? `<button type="button" class="btn-escolher-horario-reposicao bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase flex items-center gap-1"><i class="ph ph-calendar-plus-bold text-terracotta"></i> Escolher Horário</button>`
-                        : ""
+                    ${remarcadaSemReposicao && prazoRep && !prazoRep.expirado
+                        ? `<span class="text-[10px] text-purple-800 font-semibold">Até ${esc(prazoRep.limiteBr)}</span>
+                           <button type="button" class="btn-escolher-horario-reposicao bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase flex items-center gap-1"><i class="ph ph-calendar-plus-bold text-terracotta"></i> Escolher Horário</button>`
+                        : remarcadaSemReposicao && prazoRep?.expirado
+                            ? `<span class="text-[10px] text-rose-600 font-bold">Prazo de ${prazoRep.diasPrazo} dias expirado</span>`
+                            : ""
                     }
                 </div>
             `;

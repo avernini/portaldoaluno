@@ -383,7 +383,7 @@
             const agoraIso = new Date().toISOString();
             const mapaAlunosAtivos = new Map(alunosAtivos.map((a) => [a.id, a.nome || a.email]));
 
-            const [faltasRes, tarefasAtrasadasRes, entregasRes] = await Promise.all([
+            const [faltasRes, tarefasAtrasadasRes, entregasRes, remarcadasRes] = await Promise.all([
                 falaDb
                     .from("aulas")
                     .select("aluno_id, data_hora, motivo_cancelamento")
@@ -398,8 +398,41 @@
                     .lt("prazo", agoraIso)
                     .order("prazo", { ascending: false })
                     .limit(20),
-                falaDb.from("entregas").select("tarefa_id")
+                falaDb.from("entregas").select("tarefa_id"),
+                falaDb
+                    .from("aulas")
+                    .select("id, aluno_id, data_hora, cancelada_em, resumo")
+                    .eq("status", "remarcada")
+                    .order("data_hora", { ascending: true })
+                    .limit(30)
             ]);
+
+            const mapaObjAlunos = new Map(alunosAtivos.map((a) => [a.id, a]));
+            (remarcadasRes.data || []).forEach((r) => {
+                if ((r.resumo || "").includes("Reposição confirmada")) return;
+                const al = mapaObjAlunos.get(r.aluno_id);
+                if (!al) return;
+                const nome = al.nome || al.email;
+                const prazoDias = Math.max(1, Number(al.prazo_reposicao_dias) || 60);
+                const dtBase = new Date(r.cancelada_em || r.data_hora);
+                const dtLimite = new Date(dtBase.getTime() + prazoDias * 24 * 60 * 60 * 1000);
+                const diasRestantes = Math.ceil((dtLimite.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+                const limiteBr = dtLimite.toLocaleDateString("pt-BR");
+
+                if (diasRestantes <= 0) {
+                    alertas.unshift({
+                        id: `rep-venc:${r.id}`,
+                        tipo: "rose",
+                        texto: `Prazo de reposição vencido: ${nome} (venceu em ${limiteBr}).`
+                    });
+                } else if (diasRestantes <= 15) {
+                    alertas.push({
+                        id: `rep-prazo:${r.id}`,
+                        tipo: "amber",
+                        texto: `Reposição pendente: ${nome} tem ${diasRestantes} dia(s) para reagendar (até ${limiteBr}).`
+                    });
+                }
+            });
 
             (faltasRes.data || []).forEach((f) => {
                 const nome = mapaAlunosAtivos.get(f.aluno_id);
@@ -880,14 +913,18 @@
                     </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-3 gap-2.5">
                     <div class="space-y-1">
-                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Aulas Concluídas</label>
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Concluídas</label>
                         <input type="number" min="0" data-campo="concluidas" value="${Number(aluno.aulas_concluidas) || 0}" class="w-full text-center text-xs border border-softSand rounded-xl py-2 font-bold text-deepBlue bg-alabaster">
                     </div>
                     <div class="space-y-1">
-                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Total do Pacote</label>
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60">Pacote</label>
                         <input type="number" min="1" data-campo="total" value="${Number(aluno.total_aulas_contrato) || 24}" class="w-full text-center text-xs bg-alabaster border border-softSand rounded-xl py-2 font-bold">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[9px] font-bold uppercase block text-darkSlate/60" title="Prazo em dias para reagendar aula remarcada">Prazo Rep. (d)</label>
+                        <input type="number" min="1" max="365" data-campo="prazo_rep" value="${Number(aluno.prazo_reposicao_dias) || 60}" class="w-full text-center text-xs bg-alabaster border border-softSand rounded-xl py-2 font-bold text-deepBlue">
                     </div>
                 </div>
 
@@ -920,6 +957,7 @@
         const linkContrato = contratoRaw ? FalaCore.validarUrlHttps(contratoRaw, 1000) : null;
         const concluidas = Math.max(0, parseInt(cardEl.querySelector('[data-campo="concluidas"]').value, 10) || 0);
         const total = Math.max(1, parseInt(cardEl.querySelector('[data-campo="total"]').value, 10) || 24);
+        const prazoRep = Math.min(365, Math.max(1, parseInt(cardEl.querySelector('[data-campo="prazo_rep"]')?.value, 10) || 60));
 
         if (linkRaw && !link) {
             FalaCore.mostrarToast("O link da sala deve começar com https://", "erro");
@@ -941,7 +979,8 @@
                     link_aula: link,
                     link_contrato: linkContrato,
                     aulas_concluidas: concluidas,
-                    total_aulas_contrato: total
+                    total_aulas_contrato: total,
+                    prazo_reposicao_dias: prazoRep
                 })
                 .eq("id", id);
 

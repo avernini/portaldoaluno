@@ -180,6 +180,17 @@
                     <h1 id="saudacao-principal-aluno" class="font-montserrat text-2xl lg:text-3xl font-black text-deepBlue uppercase tracking-wide">Seu Espaço de Fluência</h1>
                 </div>
 
+                <!-- Banner Discreto: Reposição Pendente de Horário -->
+                <div id="banner-reposicao-pendente" class="hidden bg-purple-50 border border-purple-200 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 text-xs text-purple-950">
+                        <i class="ph ph-calendar-plus-bold text-xl text-purple-700 shrink-0"></i>
+                        <p id="texto-banner-reposicao" class="font-semibold leading-snug"></p>
+                    </div>
+                    <button type="button" id="btn-banner-escolher-reposicao" class="self-start sm:self-center bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] px-4 py-2.5 rounded-xl uppercase tracking-wider shrink-0 transition-colors">
+                        Escolher Horário
+                    </button>
+                </div>
+
                 <!-- Card Principal: Próxima Aula + Sala Ao Vivo + Progresso do Pacote -->
                 <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="lg:col-span-2 bg-deepBlue text-alabaster rounded-3xl p-6 md:p-8 shadow-xl flex flex-col justify-between space-y-6 border border-softSand/10">
@@ -557,7 +568,7 @@
                 </p>
 
                 <button type="button" id="btn-concluir-modal-reagendar" class="w-full bg-alabaster text-darkSlate font-bold text-xs py-2.5 rounded-xl uppercase border border-softSand">
-                    Fechar
+                    Escolher Horário Depois
                 </button>
             </div>
         </div>
@@ -654,6 +665,6 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/aluno.js?v=3"></script>
+    <script src="js/aluno.js?v=4"></script>
 </body>
 </html>
