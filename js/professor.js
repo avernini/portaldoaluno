@@ -316,7 +316,7 @@
     // =========================================================================
     // 1. VISÃO GERAL & AGENDA SEMANAL (SUPORTE A MÚLTIPLOS DIAS)
     // =========================================================================
-    function renderVisaoGeralHoje(alunosAtivos) {
+    async function renderVisaoGeralHoje(alunosAtivos) {
         const containerHoje = document.getElementById("lista-aulas-hoje");
         const containerRadar = document.getElementById("lista-alertas-radar");
         const kpiHoje = document.getElementById("card-aulas-hoje-total");
@@ -380,11 +380,61 @@
         qtdPacotesTerminandoProf = pacotesTerminando;
         atualizarSininho();
 
+        try {
+            const inicioHoje = new Date();
+            inicioHoje.setHours(0, 0, 0, 0);
+            const agoraIso = new Date().toISOString();
+            const mapaAlunosAtivos = new Map(alunosAtivos.map((a) => [a.id, a.nome || a.email]));
+
+            const [faltasRes, tarefasAtrasadasRes, entregasRes] = await Promise.all([
+                falaDb
+                    .from("aulas")
+                    .select("aluno_id, data_hora, motivo_cancelamento")
+                    .eq("status", "falta")
+                    .gte("data_hora", inicioHoje.toISOString())
+                    .order("data_hora", { ascending: true })
+                    .limit(10),
+                falaDb
+                    .from("tarefas")
+                    .select("id, aluno_id, titulo, prazo")
+                    .not("prazo", "is", null)
+                    .lt("prazo", agoraIso)
+                    .order("prazo", { ascending: false })
+                    .limit(20),
+                falaDb.from("entregas").select("tarefa_id")
+            ]);
+
+            (faltasRes.data || []).forEach((f) => {
+                const nome = mapaAlunosAtivos.get(f.aluno_id);
+                if (!nome) return;
+                const dt = new Date(f.data_hora);
+                const dataFmt = dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+                const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+                const motivo = f.motivo_cancelamento ? ` — ${f.motivo_cancelamento}` : "";
+                alertas.unshift({
+                    tipo: "rose",
+                    texto: `Aviso de falta: ${nome} (${dataFmt} às ${horaFmt})${motivo}.`
+                });
+            });
+
+            const idsEntregues = new Set((entregasRes.data || []).map((e) => e.tarefa_id));
+            (tarefasAtrasadasRes.data || []).forEach((t) => {
+                const nome = mapaAlunosAtivos.get(t.aluno_id);
+                if (!nome || idsEntregues.has(t.id)) return;
+                alertas.push({
+                    tipo: "amber",
+                    texto: `Tarefa atrasada: ${nome} — "${t.titulo}" (prazo ${FalaCore.formatarDataBr(t.prazo)}).`
+                });
+            });
+        } catch {
+            // Mantém alertas locais caso falhe consulta extra
+        }
+
         containerRadar.innerHTML = "";
         if (alertas.length === 0) {
             containerRadar.innerHTML = `<p class="text-darkSlate/50 py-8 text-center bg-alabaster/40 rounded-2xl">Tudo em ordem com seus alunos!</p>`;
         } else {
-            alertas.slice(0, 6).forEach((al) => {
+            alertas.slice(0, 10).forEach((al) => {
                 const cor = al.tipo === "rose" ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-amber-50 border-amber-200 text-amber-800";
                 const item = document.createElement("div");
                 item.className = `p-3 rounded-xl border ${cor} font-semibold leading-snug`;
