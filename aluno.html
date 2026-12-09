@@ -221,9 +221,6 @@
                                 <p class="text-[9px] font-black uppercase tracking-wider text-darkSlate/55">Créditos de Reagendamento</p>
                                 <p id="kpi-saldo-creditos" class="text-xs font-black text-deepBlue">Carregando...</p>
                             </div>
-                            <a id="btn-abrir-gcal-reposicao" href="#" target="_blank" rel="noopener noreferrer" class="hidden bg-terracotta/15 hover:bg-terracotta text-terracotta hover:text-white text-[10px] font-black px-3 py-2 rounded-xl uppercase transition-colors">
-                                <i class="ph ph-calendar-plus-bold"></i> Google Calendar
-                            </a>
                         </div>
                     </div>
                 </section>
@@ -508,12 +505,12 @@
         </div>
     </div>
 
-    <!-- MODAL: REAGENDAMENTO DE AULA (REGRA 3H + GOOGLE CALENDAR) -->
+    <!-- MODAL: GERENCIAR PRESENÇA & REPOSIÇÃO INTERNA (SEM EXPOR LINK EXTERNO) -->
     <div id="modal-reagendar-aula" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[1000]">
-        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 text-darkSlate shadow-2xl">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 text-darkSlate shadow-2xl max-h-[90vh] overflow-y-auto scrollbar-thin">
             <div class="flex items-center justify-between border-b border-softSand pb-3">
                 <div>
-                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Reagendar Aula</h3>
+                    <h3 id="titulo-modal-reagendar" class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Não vou / Reagendar</h3>
                     <p id="subtitulo-reagendar-aula" class="text-xs text-darkSlate/60 mt-0.5"></p>
                 </div>
                 <button type="button" id="btn-fechar-modal-reagendar" class="text-darkSlate/40 hover:text-darkSlate p-1">
@@ -523,32 +520,42 @@
 
             <div id="box-confirmacao-reagendar" class="space-y-4">
                 <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
-                    <strong>Regra do Método FALA:</strong> Ao confirmar, esta aula será marcada como <strong>Remarcada</strong> e consumirá <strong>1 crédito de reagendamento</strong> (válido porque faltam mais de 3 horas para a aula).
+                    <strong>Escolha como prosseguir:</strong> você pode usar <strong>1 crédito</strong> para escolher um novo horário de 60 min agora, ou apenas <strong>avisar a falta</strong> e guardar seu crédito.
                 </div>
                 <div class="space-y-1">
                     <label class="text-[10px] font-bold uppercase text-darkSlate/70 block">Motivo / Observação (Opcional)</label>
                     <input type="text" id="input-motivo-reagendar" maxlength="300" placeholder="Ex: Imprevisto no trabalho / viagem" class="w-full text-xs bg-alabaster border border-softSand rounded-xl px-3.5 py-2.5">
                 </div>
-                <div class="flex gap-3">
-                    <button type="button" id="btn-cancelar-reagendar" class="flex-1 bg-alabaster text-darkSlate font-semibold text-xs py-3 rounded-xl uppercase border border-softSand">Voltar</button>
-                    <button type="button" id="btn-confirmar-reagendar" class="flex-1 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-3 rounded-xl uppercase tracking-wider">Confirmar (-1 Crédito)</button>
+                <div class="space-y-2.5">
+                    <button type="button" id="btn-confirmar-reagendar" class="w-full bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs py-3.5 rounded-xl uppercase tracking-wider">
+                        Reagendar Aula (-1 Crédito)
+                    </button>
+                    <button type="button" id="btn-apenas-falta-modal" class="w-full bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-montserrat font-bold text-xs py-3 rounded-xl uppercase tracking-wider transition-colors">
+                        Apenas Avisar Falta (Guardar Crédito)
+                    </button>
+                    <button type="button" id="btn-cancelar-reagendar" class="w-full bg-alabaster text-darkSlate font-semibold text-xs py-2.5 rounded-xl uppercase border border-softSand">
+                        Voltar
+                    </button>
                 </div>
             </div>
 
-            <div id="box-sucesso-gcal" class="hidden space-y-4 text-center py-2">
-                <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-                    <i class="ph ph-check-bold text-2xl"></i>
+            <div id="box-sucesso-gcal" class="hidden space-y-4 py-1">
+                <div class="text-center space-y-1">
+                    <span class="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-[10px] font-black px-3 py-1 rounded-full uppercase">
+                        <i class="ph ph-check-bold"></i> Crédito Aplicado
+                    </span>
+                    <h4 class="font-montserrat text-sm font-black text-deepBlue uppercase pt-1">Escolha o Novo Horário (60 min)</h4>
+                    <p class="text-[11px] text-darkSlate/65">Horários livres reais na agenda do professor:</p>
                 </div>
-                <div class="space-y-1">
-                    <h4 class="font-montserrat text-sm font-black text-deepBlue uppercase">Crédito Aplicado!</h4>
-                    <p class="text-xs text-darkSlate/70">Agora escolha o novo horário da sua reposição direto na agenda do professor:</p>
+
+                <div id="lista-horarios-reposicao" class="space-y-2 max-h-64 overflow-y-auto scrollbar-thin pr-1">
+                    <p class="text-xs text-darkSlate/50 text-center py-4">Buscando horários disponíveis...</p>
                 </div>
-                <a id="link-gcal-pos-confirmacao" href="#" target="_blank" rel="noopener noreferrer" class="hidden w-full bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3.5 rounded-xl uppercase tracking-wider inline-flex items-center justify-center gap-2">
-                    <i class="ph ph-calendar-plus-bold text-base text-terracotta"></i> Escolher Horário no Google Calendar
-                </a>
-                <p id="aviso-sem-gcal" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+
+                <p id="aviso-sem-gcal" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
                     Sua aula foi remarcada! Combine o novo horário diretamente pelo Chat com o professor.
                 </p>
+
                 <button type="button" id="btn-concluir-modal-reagendar" class="w-full bg-alabaster text-darkSlate font-bold text-xs py-2.5 rounded-xl uppercase border border-softSand">
                     Fechar
                 </button>
@@ -647,6 +654,6 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/aluno.js?v=2"></script>
+    <script src="js/aluno.js?v=3"></script>
 </body>
 </html>

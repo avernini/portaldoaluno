@@ -266,24 +266,6 @@
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-5 gap-4" id="grid-agenda-semanal"></div>
 
-                <!-- INTEGRAÇÃO GOOGLE CALENDAR PARA REPOSIÇÕES -->
-                <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-3">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                            <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
-                                <i class="ph ph-calendar-plus text-base text-terracotta"></i> Link de Agendamento Google Calendar (Reposições)
-                            </h2>
-                            <p class="text-[11px] text-darkSlate/60">Cole o link da sua Agenda de Horários do Google Calendar. Ele é liberado ao aluno após usar um crédito (>= 3h de antecedência).</p>
-                        </div>
-                    </div>
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <input type="url" id="input-link-agendamento-docente" maxlength="1000" placeholder="https://calendar.app.google/..." class="flex-1 text-xs bg-alabaster border border-softSand rounded-xl px-4 py-3 text-deepBlue font-medium focus:outline-none focus:border-terracotta">
-                        <button type="button" id="btn-salvar-link-agendamento" class="bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs px-5 py-3 rounded-xl uppercase tracking-wider shrink-0">
-                            Salvar Agenda
-                        </button>
-                    </div>
-                </section>
-
                 <!-- PROGRAMAÇÃO DE AULAS (4 SEMANAS / MÊS) + BANCO DE FÉRIAS -->
                 <section class="bg-white border border-softSand rounded-3xl p-6 shadow-xs space-y-5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-softSand pb-4">
@@ -931,6 +913,6 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/professor.js?v=2"></script>
+    <script src="js/professor.js?v=3"></script>
 </body>
 </html>

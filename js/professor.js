@@ -87,11 +87,6 @@
             idProfessorLogado = session.user.id;
             document.getElementById("app-body").classList.remove("hidden");
 
-            const inputLinkAgenda = document.getElementById("input-link-agendamento-docente");
-            if (inputLinkAgenda && perfil.link_agendamento) {
-                inputLinkAgenda.value = perfil.link_agendamento;
-            }
-
             const nomeBase = FalaCore.limparTextoLinhaUnica(
                 perfil.nome || session.user.user_metadata?.full_name || session.user.email?.split("@")[0] || "Docente",
                 60
@@ -246,8 +241,7 @@
         // Chat Realtime
         document.getElementById("form-envio-chat-docente")?.addEventListener("submit", enviarMensagemDocente);
 
-        // Google Calendar + Programação 4 Semanas + Créditos
-        document.getElementById("btn-salvar-link-agendamento")?.addEventListener("click", salvarLinkAgendamentoDocente);
+        // Google Calendar Sync + Programação + Créditos
         document.getElementById("btn-sincronizar-gcal")?.addEventListener("click", sincronizarGoogleCalendarSemana);
         document.getElementById("select-aluno-programacao")?.addEventListener("change", carregarProgramacaoAluno);
         document.getElementById("btn-gerar-programacao")?.addEventListener("click", gerarProgramacao4Semanas);
@@ -2200,29 +2194,8 @@
     }
 
     // =========================================================================
-    // 8. GOOGLE CALENDAR, CRÉDITOS EXTRAS E PROGRAMAÇÃO 4 SEMANAS / FÉRIAS
+    // 8. CRÉDITOS EXTRAS E PROGRAMAÇÃO 4 SEMANAS / FÉRIAS
     // =========================================================================
-    async function salvarLinkAgendamentoDocente() {
-        const input = document.getElementById("input-link-agendamento-docente");
-        const raw = (input?.value || "").trim();
-        const validado = raw ? FalaCore.validarUrlHttps(raw, 1000) : null;
-
-        if (raw && !validado) {
-            FalaCore.mostrarToast("O link do Google Calendar deve começar com https://", "erro");
-            return;
-        }
-
-        const { error } = await falaDb
-            .from("perfis")
-            .update({ link_agendamento: validado })
-            .eq("id", idProfessorLogado);
-
-        if (error) {
-            FalaCore.mostrarToast("Erro ao salvar link da agenda.", "erro");
-            return;
-        }
-        FalaCore.mostrarToast("Link da agenda Google Calendar salvo!");
-    }
 
     function abrirModalCredito(aluno) {
         alunoSelecionadoCredito = aluno;
