@@ -558,10 +558,18 @@
                 .replace(/[\u0300-\u036f]/g, "")
                 .trim();
 
-            const nomesAlunosDia = alunosDoDia.map((a) => {
+            const paraMinutos = (hhmm) => {
+                const m = String(hhmm || "").match(/(\d{1,2}):(\d{2})/);
+                if (!m) return null;
+                return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+            };
+
+            const alunosComHora = alunosDoDia.map((a) => {
+                const horaMatch = (a.horario_fixo || "").match(/(\d{1,2}:\d{2})/);
+                const horaTexto = horaMatch ? horaMatch[1].padStart(5, "0") : (a.horario_fixo || "09:00");
                 const completo = normalizar(a.nome || a.email);
                 const primeiro = completo.split(/\s+/)[0] || "";
-                return { completo, primeiro };
+                return { aluno: a, horaTexto, mins: paraMinutos(horaTexto), completo, primeiro };
             });
 
             const ehBloqueioOuDuplicado = (ev) => {
@@ -572,21 +580,31 @@
                 }
                 if (/\b(not available|lunch time)\b/.test(t)) return true;
                 if (t.includes("reposicao")) return false;
-                return nomesAlunosDia.some((n) =>
-                    (n.completo && t.includes(n.completo)) ||
-                    (n.primeiro.length >= 3 && t.includes(n.primeiro))
-                );
+
+                const evMins = paraMinutos(ev.horaTexto);
+                return alunosComHora.some((item) => {
+                    const mesmoNome =
+                        (item.completo && t.includes(item.completo)) ||
+                        (item.primeiro.length >= 3 && t.includes(item.primeiro));
+                    const mesmoHorario =
+                        evMins !== null && item.mins !== null && Math.abs(evMins - item.mins) < 45;
+                    return mesmoNome || mesmoHorario;
+                });
             };
 
-            const eventosDoDia = cacheEventosGcalSemana
-                .filter((ev) => ev.diaSemana === dia.num && !ehBloqueioOuDuplicado(ev));
+            const chavesEvVistas = new Set();
+            const eventosDoDia = cacheEventosGcalSemana.filter((ev) => {
+                if (ev.diaSemana !== dia.num || ehBloqueioOuDuplicado(ev)) return false;
+                const chave = `${ev.horaTexto}|${normalizar(ev.titulo)}`;
+                if (chavesEvVistas.has(chave)) return false;
+                chavesEvVistas.add(chave);
+                return true;
+            });
 
             const itensDia = [];
 
-            alunosDoDia.forEach((a) => {
-                const horaMatch = (a.horario_fixo || "").match(/(\d{1,2}:\d{2})/);
-                const horaTexto = horaMatch ? horaMatch[1] : (a.horario_fixo || "09:00");
-                itensDia.push({ tipo: "aluno", horaTexto, aluno: a });
+            alunosComHora.forEach((item) => {
+                itensDia.push({ tipo: "aluno", horaTexto: item.horaTexto, aluno: item.aluno });
             });
 
             eventosDoDia.forEach((ev) => {
