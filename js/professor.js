@@ -242,7 +242,7 @@
         document.getElementById("form-envio-chat-docente")?.addEventListener("submit", enviarMensagemDocente);
 
         // Google Calendar Sync + Programação + Créditos
-        document.getElementById("btn-sincronizar-gcal")?.addEventListener("click", sincronizarGoogleCalendarSemana);
+        document.getElementById("btn-sincronizar-gcal")?.addEventListener("click", () => carregarEventosGoogleCalendarAutomatico(true));
         document.getElementById("select-aluno-programacao")?.addEventListener("change", carregarProgramacaoAluno);
         document.getElementById("btn-gerar-programacao")?.addEventListener("click", gerarProgramacao4Semanas);
         document.getElementById("btn-salvar-recessos")?.addEventListener("click", salvarRecessosProfessor);
@@ -263,6 +263,7 @@
             carregarMateriaisPublicados()
         ]);
         await atualizarIndicadoresMensagensNaoLidas();
+        carregarEventosGoogleCalendarAutomatico(false);
     }
 
     async function carregarAlunosEConvites() {
@@ -637,84 +638,34 @@
         });
     }
 
-    function sincronizarGoogleCalendarSemana() {
-        if (!(window.google && google.accounts && google.accounts.oauth2)) {
-            FalaCore.mostrarToast("Componente do Google ainda carregando. Tente novamente em 2 segundos.", "aviso");
-            return;
-        }
-
-        if (!gcalTokenClient) {
-            gcalTokenClient = google.accounts.oauth2.initTokenClient({
-                client_id: FalaCore.GOOGLE_CLIENT_ID,
-                scope: "https://www.googleapis.com/auth/calendar.readonly",
-                callback: async (resp) => {
-                    if (resp?.error || !resp?.access_token) {
-                        FalaCore.mostrarToast("Permissão ao Google Calendar não concedida.", "aviso");
-                        return;
-                    }
-                    await carregarEventosGoogleCalendarSemana(resp.access_token);
-                }
-            });
-        }
-
-        gcalTokenClient.requestAccessToken({ prompt: "" });
-    }
-
-    async function carregarEventosGoogleCalendarSemana(accessToken) {
+    async function carregarEventosGoogleCalendarAutomatico(mostrarAviso = false) {
         const btn = document.getElementById("btn-sincronizar-gcal");
         const statusEl = document.getElementById("status-sync-gcal");
         if (btn) btn.disabled = true;
 
         try {
-            const hoje = new Date();
-            const diaSemana = hoje.getDay();
-            const diffSegunda = diaSemana === 0 ? -6 : 1 - diaSemana;
-            const segunda = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + diffSegunda, 0, 0, 0, 0);
-            const sexta = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + 4, 23, 59, 59, 999);
-
-            const url = new URL("https://www.googleapis.com/calendar/v3/calendars/primary/events");
-            url.searchParams.set("timeMin", segunda.toISOString());
-            url.searchParams.set("timeMax", sexta.toISOString());
-            url.searchParams.set("singleEvents", "true");
-            url.searchParams.set("orderBy", "startTime");
-            url.searchParams.set("maxResults", "50");
-
-            const res = await fetch(url.toString(), {
-                headers: { Authorization: `Bearer ${accessToken}` }
+            const { data, error } = await falaDb.functions.invoke("gcal-reposicao", {
+                body: { action: "listar_eventos_semana" }
             });
-            if (!res.ok) {
-                throw new Error("Verifique se a Google Calendar API está ativada no Google Cloud Console.");
+            if (error || !data?.ok) {
+                throw new Error(data?.error || "Não foi possível carregar o Google Calendar.");
             }
-            const data = await res.json();
-            const itens = data.items || [];
 
-            cacheEventosGcalSemana = itens
-                .filter((it) => it.status !== "cancelled")
-                .map((it) => {
-                    const startStr = it.start?.dateTime || it.start?.date;
-                    const dt = it.start?.dateTime
-                        ? new Date(startStr)
-                        : new Date(`${startStr}T12:00:00`);
-                    const horaTexto = it.start?.dateTime
-                        ? dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-                        : "Dia todo";
-                    return {
-                        diaSemana: dt.getDay(),
-                        horaTexto,
-                        titulo: it.summary || "Compromisso Google Calendar",
-                        htmlLink: it.htmlLink || null
-                    };
-                });
+            cacheEventosGcalSemana = data.eventos || [];
 
             if (statusEl) {
-                statusEl.textContent = `Sincronizado • ${cacheEventosGcalSemana.length} evento(s)`;
+                statusEl.textContent = "Google Calendar conectado";
                 statusEl.classList.remove("hidden");
             }
 
             renderAgendaSemanal(cacheAlunos.filter((a) => a.status !== "inativo"));
-            FalaCore.mostrarToast(`Google Calendar sincronizado (${cacheEventosGcalSemana.length} compromisso(s) na semana)!`);
+            if (mostrarAviso) {
+                FalaCore.mostrarToast("Agenda atualizada com o Google Calendar!");
+            }
         } catch (err) {
-            FalaCore.mostrarToast(err.message || "Erro ao buscar eventos do Google Calendar.", "erro");
+            if (mostrarAviso) {
+                FalaCore.mostrarToast(err.message || "Erro ao atualizar agenda.", "erro");
+            }
         } finally {
             if (btn) btn.disabled = false;
         }
