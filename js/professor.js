@@ -50,7 +50,16 @@
         }
         ["data-aula-material", "prog-data-inicio", "tarefa-prazo", "diario-data-aula"].forEach((id) => {
             const el = document.getElementById(id);
-            el?.addEventListener("input", () => FalaCore.aplicarMascaraDataBr(el));
+            if (!el) return;
+            el.addEventListener("input", () => FalaCore.aplicarMascaraDataBr(el));
+            if (typeof window.flatpickr === "function") {
+                window.flatpickr(el, {
+                    locale: window.flatpickr.l10ns?.pt || "pt",
+                    dateFormat: "d/m/Y",
+                    allowInput: true,
+                    disableMobile: true
+                });
+            }
         });
 
         try {
@@ -762,7 +771,11 @@
         document.getElementById("diag-frustracao").textContent = aluno.frustracao ? `"${aluno.frustracao}"` : "";
 
         const inputDataRel = document.getElementById("diario-data-aula");
-        if (inputDataRel) inputDataRel.value = FalaCore.hojeBrLocal();
+        if (inputDataRel) {
+            const hojeBr = FalaCore.hojeBrLocal();
+            inputDataRel.value = hojeBr;
+            inputDataRel._flatpickr?.setDate(hojeBr, false, "d/m/Y");
+        }
 
         document.getElementById("modal-diario-aluno").classList.remove("hidden");
         carregarRelatoriosEvolucaoPrivada(aluno.id);
