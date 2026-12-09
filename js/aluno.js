@@ -235,8 +235,8 @@
         const btnMaterial = document.createElement("button");
         btnMaterial.type = "button";
         btnMaterial.id = "btn-acessar-material-sala";
-        btnMaterial.className = "inline-flex items-center justify-center gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/20 font-montserrat font-black text-xs px-5 py-4 rounded-2xl uppercase tracking-wider transition-all";
-        btnMaterial.innerHTML = `<i class="ph ph-book-open-text-bold text-base text-terracotta"></i> Acessar Material`;
+        btnMaterial.className = "inline-flex items-center justify-center gap-2.5 bg-terracotta hover:bg-[#c44e2d] text-white font-montserrat font-black text-xs px-6 py-4 rounded-2xl uppercase tracking-wider shadow-lg transition-all";
+        btnMaterial.innerHTML = `<i class="ph ph-book-open-text-bold text-lg"></i> Acessar Material`;
         btnMaterial.addEventListener("click", () => {
             if (cacheAulasMateriais.length > 0) {
                 const ultima = cacheAulasMateriais[0];
