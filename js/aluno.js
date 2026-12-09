@@ -1258,14 +1258,14 @@
             badgeProg.textContent = `Créditos Disponíveis: ${totalSaldo}`;
         }
 
-        // Se o aluno já tem alguma aula remarcada e o professor cadastrou o Google Calendar, exibe atalho rápido
-        const temRemarcada = cacheProgramacaoAulas.some((a) => a.status === "remarcada");
+        // Libera o atalho do Google Calendar apenas quando o aluno possui crédito disponível
         const btnGcal = document.getElementById("btn-abrir-gcal-reposicao");
         if (btnGcal) {
-            if (linkAgendamentoDocente && (temRemarcada || totalSaldo > 0)) {
+            if (linkAgendamentoDocente && totalSaldo > 0) {
                 btnGcal.href = linkAgendamentoDocente;
                 btnGcal.classList.remove("hidden");
             } else {
+                btnGcal.href = "#";
                 btnGcal.classList.add("hidden");
             }
         }
@@ -1353,7 +1353,7 @@
                         ? `<button type="button" class="btn-avisar-falta bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase transition-colors">Avisar Falta</button>`
                         : ""
                     }
-                    ${aula.status === "remarcada" && linkAgendamentoDocente
+                    ${aula.status === "remarcada" && linkAgendamentoDocente && temCredito
                         ? `<a href="${esc(linkAgendamentoDocente)}" target="_blank" rel="noopener noreferrer" class="bg-deepBlue hover:bg-darkSlate text-white text-[10px] font-black px-3 py-1.5 rounded-xl uppercase flex items-center gap-1"><i class="ph ph-calendar-plus-bold text-terracotta"></i> Agendar Reposição</a>`
                         : ""
                     }
