@@ -87,11 +87,18 @@
                 <div class="absolute right-0 top-full pt-2 w-72 hidden group-hover:block text-xs text-darkSlate z-[9999]">
                     <div class="bg-white border border-softSand rounded-2xl shadow-xl overflow-hidden">
                         <div class="p-3 border-b border-softSand bg-alabaster/50 flex justify-between items-center">
-                            <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Fila de Fala</span>
-                            <span class="text-[9px] bg-terracotta text-alabaster px-1.5 py-0.5 rounded font-bold uppercase">Laboratório</span>
+                            <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Notificações</span>
+                            <span class="text-[9px] bg-terracotta text-alabaster px-1.5 py-0.5 rounded font-bold uppercase">Painel Docente</span>
                         </div>
-                        <div class="p-3 text-left">
-                            <p id="texto-notificacao-dropdown" class="font-medium text-darkSlate">Nenhuma gravação aguardando feedback.</p>
+                        <div class="divide-y divide-softSand/50 text-left">
+                            <button type="button" id="notif-prof-lab" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
+                                <i class="ph ph-microphone-stage-bold text-base text-terracotta shrink-0 mt-0.5"></i>
+                                <span id="texto-notificacao-dropdown" class="font-medium text-darkSlate leading-snug">Nenhuma gravação aguardando feedback.</span>
+                            </button>
+                            <button type="button" id="notif-prof-chat" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
+                                <i class="ph ph-chat-circle-text-bold text-base text-deepBlue shrink-0 mt-0.5"></i>
+                                <span id="texto-notificacao-chat-prof" class="font-medium text-darkSlate leading-snug">Nenhuma mensagem não lida de alunos.</span>
+                            </button>
                         </div>
                     </div>
                 </div>

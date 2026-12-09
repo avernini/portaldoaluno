@@ -15,6 +15,8 @@
     let cacheMateriais = [];
 
     let idAlunoAtivoChat = null;
+    let qtdMensagensNaoLidasProf = 0;
+    let primeiroAlunoNaoLidoId = null;
     let entregaSelecionadaModal = null;
     let alunoSelecionadoDiario = null;
     let alunoSelecionadoCredito = null;
@@ -119,7 +121,24 @@
         });
 
         document.getElementById("btn-atalho-agenda")?.addEventListener("click", () => alternarAbaProfessor("agenda"));
-        document.getElementById("btn-sininho-ir-lab")?.addEventListener("click", () => alternarAbaProfessor("laboratorio"));
+        const irParaChatNaoLido = () => {
+            alternarAbaProfessor("caixa-entrada");
+            if (primeiroAlunoNaoLidoId) {
+                const aluno = cacheAlunos.find((a) => a.id === primeiroAlunoNaoLidoId);
+                if (aluno) abrirChatAluno(aluno.id, aluno.nome || aluno.email);
+            }
+        };
+        document.getElementById("btn-sininho-ir-lab")?.addEventListener("click", () => {
+            if (cacheEntregasPendentes.length > 0) {
+                alternarAbaProfessor("laboratorio");
+            } else if (qtdMensagensNaoLidasProf > 0) {
+                irParaChatNaoLido();
+            } else {
+                alternarAbaProfessor("laboratorio");
+            }
+        });
+        document.getElementById("notif-prof-lab")?.addEventListener("click", () => alternarAbaProfessor("laboratorio"));
+        document.getElementById("notif-prof-chat")?.addEventListener("click", irParaChatNaoLido);
 
         // Logout
         document.getElementById("btn-logout-professor")?.addEventListener("click", async () => {
@@ -1404,17 +1423,31 @@
         await renderFilaEntregas();
     }
 
-    function atualizarSininho(qtd) {
+    function atualizarSininho() {
+        const qtdLab = cacheEntregasPendentes.length;
+        const qtdChat = qtdMensagensNaoLidasProf;
+        const total = qtdLab + qtdChat;
         const badge = document.getElementById("badge-notificacao");
-        const texto = document.getElementById("texto-notificacao-dropdown");
-        if (!badge) return;
-        if (qtd <= 0) {
-            badge.classList.add("hidden");
-            if (texto) texto.textContent = "Nenhuma gravação aguardando feedback.";
-        } else {
-            badge.classList.remove("hidden");
-            badge.textContent = qtd > 99 ? "99+" : String(qtd);
-            if (texto) texto.textContent = `Você possui ${qtd} gravação(ões) aguardando feedback no Laboratório.`;
+        const textoLab = document.getElementById("texto-notificacao-dropdown");
+        const textoChat = document.getElementById("texto-notificacao-chat-prof");
+
+        if (badge) {
+            if (total <= 0) {
+                badge.classList.add("hidden");
+            } else {
+                badge.classList.remove("hidden");
+                badge.textContent = total > 99 ? "99+" : String(total);
+            }
+        }
+        if (textoLab) {
+            textoLab.textContent = qtdLab > 0
+                ? `Você possui ${qtdLab} gravação(ões) aguardando feedback no Laboratório.`
+                : "Nenhuma gravação aguardando feedback.";
+        }
+        if (textoChat) {
+            textoChat.textContent = qtdChat > 0
+                ? `Você possui ${qtdChat} mensagem(ns) não lida(s) de alunos.`
+                : "Nenhuma mensagem não lida de alunos.";
         }
     }
 
@@ -1751,7 +1784,10 @@
             .eq("apagada", false);
 
         if (error) return;
-        const alunosComNaoLida = new Set((data || []).map((m) => m.aluno_id));
+        const lista = data || [];
+        qtdMensagensNaoLidasProf = lista.length;
+        primeiroAlunoNaoLidoId = lista[0]?.aluno_id || null;
+        const alunosComNaoLida = new Set(lista.map((m) => m.aluno_id));
         const badgeMenu = document.getElementById("badge-chat-nao-lido");
         if (alunosComNaoLida.size > 0) {
             badgeMenu?.classList.remove("hidden");
@@ -1767,6 +1803,7 @@
                 dot.classList.add("hidden");
             }
         });
+        atualizarSininho();
     }
 
     function renderBaloesChat(mensagens) {
@@ -1871,6 +1908,7 @@
                 } else if (nova.recebido_por === idProfessorLogado) {
                     document.getElementById("badge-chat-nao-lido")?.classList.remove("hidden");
                     document.getElementById(`dot-nao-lida-${nova.aluno_id}`)?.classList.remove("hidden");
+                    atualizarIndicadoresMensagensNaoLidas();
                     FalaCore.mostrarToast("Nova mensagem recebida de um aluno!", "aviso");
                 }
             })
