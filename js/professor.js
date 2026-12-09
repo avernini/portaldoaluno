@@ -549,46 +549,86 @@
             const body = document.createElement("div");
             body.className = "flex-1 flex flex-col space-y-2.5";
 
-            const eventosDoDia = cacheEventosGcalSemana.filter((ev) => ev.diaSemana === dia.num);
+            const normalizar = (txt) => String(txt || "")
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .trim();
 
-            if (alunosDoDia.length === 0 && eventosDoDia.length === 0) {
+            const nomesAlunosDia = alunosDoDia.map((a) => {
+                const completo = normalizar(a.nome || a.email);
+                const primeiro = completo.split(/\s+/)[0] || "";
+                return { completo, primeiro };
+            });
+
+            const ehBloqueioOuDuplicado = (ev) => {
+                const t = normalizar(ev.titulo);
+                if (!t) return true;
+                if (/^(not available|lunch|lunch time|almoco|indisponivel|ocupado|bloqueado|folga)\b/.test(t)) {
+                    return true;
+                }
+                if (/\b(not available|lunch time)\b/.test(t)) return true;
+                if (t.includes("reposicao")) return false;
+                return nomesAlunosDia.some((n) =>
+                    (n.completo && t.includes(n.completo)) ||
+                    (n.primeiro.length >= 3 && t.includes(n.primeiro))
+                );
+            };
+
+            const eventosDoDia = cacheEventosGcalSemana
+                .filter((ev) => ev.diaSemana === dia.num && !ehBloqueioOuDuplicado(ev));
+
+            const itensDia = [];
+
+            alunosDoDia.forEach((a) => {
+                const horaMatch = (a.horario_fixo || "").match(/(\d{1,2}:\d{2})/);
+                const horaTexto = horaMatch ? horaMatch[1] : (a.horario_fixo || "09:00");
+                itensDia.push({ tipo: "aluno", horaTexto, aluno: a });
+            });
+
+            eventosDoDia.forEach((ev) => {
+                itensDia.push({ tipo: "gcal", horaTexto: ev.horaTexto, ev });
+            });
+
+            itensDia.sort((x, y) => String(x.horaTexto).localeCompare(String(y.horaTexto)));
+
+            if (itensDia.length === 0) {
                 body.innerHTML = `<div class="flex-1 flex items-center justify-center text-center p-4"><span class="text-[11px] text-darkSlate/35 font-medium">Horário livre</span></div>`;
             } else {
-                alunosDoDia.forEach((a) => {
-                    const horaMatch = (a.horario_fixo || "").match(/(\d{1,2}:\d{2})/);
-                    const horaTexto = horaMatch ? horaMatch[1] : a.horario_fixo;
-                    const linkSala = FalaCore.validarUrlHttps(a.link_aula, 500);
-
-                    const card = document.createElement("div");
-                    card.className = "bg-alabaster border border-softSand rounded-2xl p-3 space-y-2";
-                    card.innerHTML = `
-                        <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-black text-terracotta bg-terracotta/10 px-2 py-0.5 rounded">${esc(horaTexto)}</span>
-                            <span class="text-[9px] font-black text-deepBlue bg-white px-1.5 py-0.5 rounded border border-softSand">${esc(a.nivel_cefr || "A1")}</span>
-                        </div>
-                        <p class="text-xs font-bold text-deepBlue uppercase truncate">${esc(a.nome || a.email)}</p>
-                        <div class="flex items-center gap-1.5 pt-1">
-                            <button type="button" class="btn-card-diario flex-1 bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[9px] font-bold py-1.5 rounded-lg uppercase">Diário</button>
-                            ${linkSala ? `<a href="${esc(linkSala)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-deepBlue text-white text-[9px] font-bold py-1.5 rounded-lg uppercase text-center">Sala</a>` : ""}
-                        </div>
-                    `;
-                    card.querySelector(".btn-card-diario")?.addEventListener("click", () => abrirModalDiario(a.id));
-                    body.appendChild(card);
-                });
-
-                eventosDoDia.forEach((ev) => {
-                    const linkEv = FalaCore.validarUrlHttps(ev.htmlLink, 500);
-                    const cardEv = document.createElement("div");
-                    cardEv.className = "bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-1.5";
-                    cardEv.innerHTML = `
-                        <div class="flex items-center justify-between gap-1">
-                            <span class="text-[10px] font-black text-blue-800 bg-blue-100 px-2 py-0.5 rounded">${esc(ev.horaTexto)}</span>
-                            <span class="text-[8px] font-black text-blue-700 uppercase tracking-wider">Google</span>
-                        </div>
-                        <p class="text-xs font-bold text-deepBlue leading-snug line-clamp-2">${esc(ev.titulo)}</p>
-                        ${linkEv ? `<a href="${esc(linkEv)}" target="_blank" rel="noopener noreferrer" class="inline-block text-[9px] font-bold text-blue-700 hover:underline uppercase pt-0.5">Abrir no Calendar →</a>` : ""}
-                    `;
-                    body.appendChild(cardEv);
+                itensDia.forEach((item) => {
+                    if (item.tipo === "aluno") {
+                        const a = item.aluno;
+                        const linkSala = FalaCore.validarUrlHttps(a.link_aula, 500);
+                        const card = document.createElement("div");
+                        card.className = "bg-alabaster border border-softSand rounded-2xl p-3 space-y-2";
+                        card.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-black text-terracotta bg-terracotta/10 px-2 py-0.5 rounded">${esc(item.horaTexto)}</span>
+                                <span class="text-[9px] font-black text-deepBlue bg-white px-1.5 py-0.5 rounded border border-softSand">${esc(a.nivel_cefr || "A1")}</span>
+                            </div>
+                            <p class="text-xs font-bold text-deepBlue uppercase truncate">${esc(a.nome || a.email)}</p>
+                            <div class="flex items-center gap-1.5 pt-1">
+                                <button type="button" class="btn-card-diario flex-1 bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[9px] font-bold py-1.5 rounded-lg uppercase">Diário</button>
+                                ${linkSala ? `<a href="${esc(linkSala)}" target="_blank" rel="noopener noreferrer" class="flex-1 bg-deepBlue text-white text-[9px] font-bold py-1.5 rounded-lg uppercase text-center">Sala</a>` : ""}
+                            </div>
+                        `;
+                        card.querySelector(".btn-card-diario")?.addEventListener("click", () => abrirModalDiario(a.id));
+                        body.appendChild(card);
+                    } else {
+                        const ev = item.ev;
+                        const linkEv = FalaCore.validarUrlHttps(ev.htmlLink, 500);
+                        const cardEv = document.createElement("div");
+                        cardEv.className = "bg-alabaster border border-softSand rounded-2xl p-3 space-y-2";
+                        cardEv.innerHTML = `
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-black text-terracotta bg-terracotta/10 px-2 py-0.5 rounded">${esc(ev.horaTexto)}</span>
+                                <span class="text-[9px] font-black text-deepBlue bg-white px-1.5 py-0.5 rounded border border-softSand uppercase">Agenda</span>
+                            </div>
+                            <p class="text-xs font-bold text-deepBlue uppercase truncate" title="${esc(ev.titulo)}">${esc(ev.titulo)}</p>
+                            ${linkEv ? `<a href="${esc(linkEv)}" target="_blank" rel="noopener noreferrer" class="block w-full bg-white hover:bg-softSand/40 text-deepBlue border border-softSand text-[9px] font-bold py-1.5 rounded-lg uppercase text-center">Ver Evento</a>` : ""}
+                        `;
+                        body.appendChild(cardEv);
+                    }
                 });
             }
 
