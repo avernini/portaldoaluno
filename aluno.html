@@ -76,25 +76,16 @@
                     <i class="ph ph-bell text-xl"></i>
                     <div id="badge-notificacao-aluno" class="hidden absolute -top-1 -right-1.5 bg-rose-600 text-white text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 leading-4 text-center">0</div>
                 </button>
-                <div class="absolute right-0 top-full pt-2 w-72 hidden group-hover:block text-xs text-darkSlate z-[9999]">
+                <div class="absolute right-0 top-full pt-2 w-80 hidden group-hover:block text-xs text-darkSlate z-[9999]">
                     <div class="bg-white border border-softSand rounded-2xl shadow-xl overflow-hidden">
-                        <div class="p-3 border-b border-softSand bg-alabaster/50 flex justify-between items-center">
+                        <div class="p-3 border-b border-softSand bg-alabaster/50 flex justify-between items-center gap-2">
                             <span class="font-montserrat font-black text-[10px] text-deepBlue uppercase tracking-wider">Notificações</span>
-                            <span class="text-[9px] bg-terracotta text-alabaster px-1.5 py-0.5 rounded font-bold uppercase">Portal FALA</span>
+                            <button type="button" id="btn-limpar-notificacoes-aluno" class="hidden text-[10px] font-bold text-terracotta hover:underline uppercase">
+                                Limpar tudo
+                            </button>
                         </div>
-                        <div class="divide-y divide-softSand/50 text-left">
-                            <button type="button" id="notif-item-aulas" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
-                                <i class="ph ph-books-bold text-base text-terracotta shrink-0 mt-0.5"></i>
-                                <span id="texto-notif-aulas" class="font-medium text-darkSlate leading-snug">Nenhum material novo publicado.</span>
-                            </button>
-                            <button type="button" id="notif-item-tarefas" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
-                                <i class="ph ph-microphone-stage-bold text-base text-terracotta shrink-0 mt-0.5"></i>
-                                <span id="texto-notif-tarefas" class="font-medium text-darkSlate leading-snug">Nenhuma prática pendente no momento.</span>
-                            </button>
-                            <button type="button" id="notif-item-chat" class="w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5">
-                                <i class="ph ph-chat-circle-text-bold text-base text-deepBlue shrink-0 mt-0.5"></i>
-                                <span id="texto-notif-chat" class="font-medium text-darkSlate leading-snug">Nenhuma mensagem não lida do professor.</span>
-                            </button>
+                        <div id="lista-notificacoes-aluno" class="divide-y divide-softSand/50 text-left max-h-80 overflow-y-auto">
+                            <p class="p-3.5 text-center text-darkSlate/50 font-medium">Nenhuma notificação pendente.</p>
                         </div>
                     </div>
                 </div>
@@ -665,6 +656,6 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/aluno.js?v=5"></script>
+    <script src="js/aluno.js?v=6"></script>
 </body>
 </html>

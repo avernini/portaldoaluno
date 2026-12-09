@@ -21,6 +21,7 @@
     let qtdAulasNovas = 0;
     let qtdTarefasPendentes = 0;
     let qtdMensagensNaoLidas = 0;
+    let cacheNotificacoesAtivasAluno = [];
 
     // Controle de gravação ativa no navegador
     let mediaRecorderAtivo = null;
@@ -108,19 +109,16 @@
         document.getElementById("btn-atalho-ver-historico")?.addEventListener("click", () => alternarAbaAluno("aulas"));
         document.getElementById("btn-atalho-ir-lab")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
         document.getElementById("btn-sininho-aluno")?.addEventListener("click", () => {
-            if (qtdAulasNovas > 0) {
-                alternarAbaAluno("aulas");
-            } else if (qtdTarefasPendentes > 0) {
-                alternarAbaAluno("laboratorio");
-            } else if (qtdMensagensNaoLidas > 0) {
-                alternarAbaAluno("chat");
+            if (cacheNotificacoesAtivasAluno.length > 0 && typeof cacheNotificacoesAtivasAluno[0].acao === "function") {
+                cacheNotificacoesAtivasAluno[0].acao();
             } else {
                 alternarAbaAluno("aulas");
             }
         });
-        document.getElementById("notif-item-aulas")?.addEventListener("click", () => alternarAbaAluno("aulas"));
-        document.getElementById("notif-item-tarefas")?.addEventListener("click", () => alternarAbaAluno("laboratorio"));
-        document.getElementById("notif-item-chat")?.addEventListener("click", () => alternarAbaAluno("chat"));
+        document.getElementById("btn-limpar-notificacoes-aluno")?.addEventListener("click", (e) => {
+            e.stopPropagation();
+            limparNotificacoesAluno();
+        });
 
         document.getElementById("btn-toggle-programacao")?.addEventListener("click", () => {
             const lista = document.getElementById("lista-programacao-aluno");
@@ -809,35 +807,133 @@
         }
     }
 
+    function obterNotifLimpasAluno() {
+        if (!perfilAluno?.id) return new Set();
+        try {
+            const raw = localStorage.getItem(`fala_aluno_notif_limpas_${perfilAluno.id}`);
+            return new Set(raw ? JSON.parse(raw) : []);
+        } catch {
+            return new Set();
+        }
+    }
+
+    function limparNotificacoesAluno() {
+        if (!perfilAluno?.id) return;
+        try {
+            const limpas = Array.from(obterNotifLimpasAluno());
+            cacheNotificacoesAtivasAluno.forEach((n) => {
+                if (!limpas.includes(n.id)) limpas.push(n.id);
+            });
+            localStorage.setItem(`fala_aluno_notif_limpas_${perfilAluno.id}`, JSON.stringify(limpas.slice(-200)));
+        } catch {
+            // Ignora erro de localStorage
+        }
+        atualizarSininhoAluno();
+        FalaCore.mostrarToast("Notificações limpas!");
+    }
+
     function atualizarSininhoAluno() {
+        const todas = [];
+
+        if (qtdAulasNovas > 0) {
+            todas.push({
+                id: `aulas:${qtdAulasNovas}:${cacheAulasMateriais[0]?.id || ""}`,
+                icone: "ph-books-bold text-terracotta",
+                texto: `Você tem ${qtdAulasNovas} novo(s) material(is) de aula publicado(s).`,
+                acao: () => alternarAbaAluno("aulas")
+            });
+        }
+
+        if (qtdTarefasPendentes > 0) {
+            todas.push({
+                id: `tarefas:${qtdTarefasPendentes}:${cacheTarefas[0]?.id || ""}`,
+                icone: "ph-microphone-stage-bold text-terracotta",
+                texto: `Você tem ${qtdTarefasPendentes} prática(s) pendente(s) no Laboratório.`,
+                acao: () => alternarAbaAluno("laboratorio")
+            });
+        }
+
+        cacheEntregas
+            .filter((ent) => ent.status === "corrigida")
+            .slice(0, 5)
+            .forEach((ent) => {
+                const titulo = ent.tarefas?.titulo || "Prática oral";
+                todas.push({
+                    id: `corr:${ent.id}`,
+                    icone: "ph-check-circle-bold text-emerald-600",
+                    texto: `Feedback disponível: "${titulo}".`,
+                    acao: () => alternarAbaAluno("laboratorio")
+                });
+            });
+
+        if (qtdMensagensNaoLidas > 0) {
+            todas.push({
+                id: `chat:${qtdMensagensNaoLidas}`,
+                icone: "ph-chat-circle-text-bold text-deepBlue",
+                texto: `Você tem ${qtdMensagensNaoLidas} mensagem(ns) não lida(s) do professor.`,
+                acao: () => alternarAbaAluno("chat")
+            });
+        }
+
+        cacheProgramacaoAulas.forEach((a) => {
+            if (a.status !== "remarcada" || (a.resumo || "").includes("Reposição confirmada")) return;
+            const prazo = calcularPrazoReposicao(a);
+            if (prazo.expirado) return;
+            const dtRem = new Date(a.data_hora);
+            const dataRem = dtRem.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+            const horaRem = dtRem.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            todas.push({
+                id: `rep:${a.id}`,
+                icone: "ph-calendar-plus-bold text-purple-700",
+                texto: `Reposição pendente (${dataRem}): escolha o horário até ${prazo.limiteBr}.`,
+                acao: () => abrirSeletorHorariosReposicao(a, `${dataRem} às ${horaRem}`)
+            });
+        });
+
+        const limpas = obterNotifLimpasAluno();
+        const ativas = todas.filter((n) => !limpas.has(n.id));
+        cacheNotificacoesAtivasAluno = ativas;
+
         const badge = document.getElementById("badge-notificacao-aluno");
-        const textoAulas = document.getElementById("texto-notif-aulas");
-        const textoTarefas = document.getElementById("texto-notif-tarefas");
-        const textoChat = document.getElementById("texto-notif-chat");
-        const total = qtdAulasNovas + qtdTarefasPendentes + qtdMensagensNaoLidas;
+        const btnLimpar = document.getElementById("btn-limpar-notificacoes-aluno");
+        const listaEl = document.getElementById("lista-notificacoes-aluno");
 
         if (badge) {
-            if (total <= 0) {
+            if (ativas.length <= 0) {
                 badge.classList.add("hidden");
             } else {
                 badge.classList.remove("hidden");
-                badge.textContent = total > 99 ? "99+" : String(total);
+                badge.textContent = ativas.length > 99 ? "99+" : String(ativas.length);
             }
         }
-        if (textoAulas) {
-            textoAulas.textContent = qtdAulasNovas > 0
-                ? `Você tem ${qtdAulasNovas} novo(s) material(is) de aula publicado(s).`
-                : "Nenhum material novo publicado.";
+
+        if (btnLimpar) {
+            btnLimpar.classList.toggle("hidden", ativas.length === 0);
         }
-        if (textoTarefas) {
-            textoTarefas.textContent = qtdTarefasPendentes > 0
-                ? `Você tem ${qtdTarefasPendentes} prática(s) pendente(s) no Laboratório.`
-                : "Nenhuma prática pendente no momento.";
-        }
-        if (textoChat) {
-            textoChat.textContent = qtdMensagensNaoLidas > 0
-                ? `Você tem ${qtdMensagensNaoLidas} mensagem(ns) não lida(s) do professor.`
-                : "Nenhuma mensagem não lida do professor.";
+
+        if (listaEl) {
+            listaEl.innerHTML = "";
+            if (ativas.length === 0) {
+                listaEl.innerHTML = `<p class="p-3.5 text-center text-darkSlate/50 font-medium">Nenhuma notificação pendente.</p>`;
+            } else {
+                ativas.forEach((n) => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "w-full text-left p-3 hover:bg-alabaster transition-colors flex items-start gap-2.5";
+
+                    const icone = document.createElement("i");
+                    icone.className = `ph ${n.icone} text-base shrink-0 mt-0.5`;
+
+                    const span = document.createElement("span");
+                    span.className = "font-medium text-darkSlate leading-snug";
+                    span.textContent = n.texto;
+
+                    btn.appendChild(icone);
+                    btn.appendChild(span);
+                    btn.addEventListener("click", () => n.acao());
+                    listaEl.appendChild(btn);
+                });
+            }
         }
     }
 
@@ -1250,6 +1346,7 @@
 
         renderProgramacaoAulasAluno();
         atualizarBotaoAvisarFaltaCardPrincipal();
+        atualizarSininhoAluno();
     }
 
     function calcularPrazoReposicao(aula) {
