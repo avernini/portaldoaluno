@@ -1383,6 +1383,7 @@
             if (insertError) throw insertError;
 
             FalaCore.mostrarToast("Aula HTML publicada no histórico do aluno!");
+            enviarNotificacaoEmailAluno("material", alunoId, titulo, resumo);
             conteudoHtmlArquivoCarregado = "";
             document.getElementById("tema-aula-material").value = "";
             document.getElementById("resumo-aula-material").value = "";
@@ -1598,6 +1599,7 @@
             if (error) throw error;
 
             FalaCore.mostrarToast("Tarefa enviada ao aluno!");
+            enviarNotificacaoEmailAluno("tarefa", alunoId, titulo, descricao);
             event.target.reset();
             limparAnexoTarefaHtml();
             await carregarTarefasPostadas();
@@ -1817,6 +1819,22 @@
         }
     }
 
+    async function enviarNotificacaoEmailAluno(tipo, alunoId, titulo, resumo) {
+        if (!alunoId) return;
+        try {
+            await falaDb.functions.invoke("notificar-aluno-email", {
+                body: {
+                    tipo,
+                    aluno_id: alunoId,
+                    titulo: titulo || "",
+                    resumo: resumo || ""
+                }
+            });
+        } catch {
+            // Não interrompe o fluxo principal se e-mail falhar ou estiver sem secret
+        }
+    }
+
     async function renderFilaEntregas() {
         const tbody = document.getElementById("tabela-fila-correcao");
         const contadorBadge = document.getElementById("badge-contador-tarefas");
@@ -2019,6 +2037,12 @@
 
             if (error) throw error;
             FalaCore.mostrarToast("Feedback enviado ao aluno!");
+            enviarNotificacaoEmailAluno(
+                "feedback",
+                entregaSelecionadaModal.aluno_id,
+                entregaSelecionadaModal.tarefas?.titulo || "Prática de Fala",
+                feedback
+            );
             fecharModalCorrecao();
             await carregarEntregasPendentes();
         } catch {
