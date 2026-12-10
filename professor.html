@@ -581,6 +581,19 @@
                         </table>
                     </div>
                 </section>
+
+                <!-- Histórico de Feedbacks Enviados -->
+                <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
+                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
+                        <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
+                            <i class="ph ph-check-circle text-base text-emerald-600"></i> Histórico de Feedbacks Enviados
+                        </h2>
+                        <span id="badge-contador-corrigidas" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black px-2.5 py-0.5 rounded-full">0 CORRIGIDAS</span>
+                    </div>
+                    <div id="lista-historico-feedbacks-prof" class="divide-y divide-softSand/60 text-xs">
+                        <p class="p-6 text-center text-darkSlate/45">Nenhum feedback enviado ainda.</p>
+                    </div>
+                </section>
             </div>
 
             <!-- 6. ABA FINANCEIRO (100% ISOLADO EM gestao_alunos) -->
@@ -903,6 +916,6 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/professor.js?v=9"></script>
+    <script src="js/professor.js?v=10"></script>
 </body>
 </html>

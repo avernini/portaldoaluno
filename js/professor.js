@@ -1692,8 +1692,8 @@
         cacheEntregasPendentes = data || [];
 
         document.getElementById("card-pendentes-total").textContent = String(cacheEntregasPendentes.length).padStart(2, "0");
-        atualizarSininho(cacheEntregasPendentes.length);
-        await renderFilaEntregas();
+        atualizarSininho();
+        await Promise.all([renderFilaEntregas(), carregarHistoricoFeedbacks()]);
     }
 
     const DOIS_DIAS_MS = 2 * 24 * 60 * 60 * 1000;
@@ -1901,10 +1901,84 @@
         }
     }
 
+    async function carregarHistoricoFeedbacks() {
+        const container = document.getElementById("lista-historico-feedbacks-prof");
+        const badge = document.getElementById("badge-contador-corrigidas");
+        if (!container) return;
+
+        const { data, error } = await falaDb
+            .from("entregas")
+            .select("id, tarefa_id, aluno_id, resposta_texto, arquivo_path, feedback_professor, status, entregue_em, corrigida_em, tarefas(titulo)")
+            .eq("status", "corrigida")
+            .order("corrigida_em", { ascending: false })
+            .limit(30);
+
+        if (error) return;
+        const lista = data || [];
+        if (badge) badge.textContent = `${lista.length} CORRIGIDAS`;
+
+        container.innerHTML = "";
+        if (lista.length === 0) {
+            container.innerHTML = `<p class="p-6 text-center text-darkSlate/45">Nenhum feedback enviado ainda.</p>`;
+            return;
+        }
+
+        for (const entrega of lista) {
+            const aluno = cacheAlunos.find((a) => a.id === entrega.aluno_id) || { nome: "Aluno", email: "" };
+            const nomeAluno = aluno.nome || aluno.email || "Aluno";
+            const tituloTarefa = entrega.tarefas?.titulo || "Prática de Fala";
+            const dtRef = entrega.corrigida_em || entrega.entregue_em;
+            const dataFmt = dtRef ? new Date(dtRef).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit"
+            }) : "";
+
+            let signedAudioUrl = "";
+            if (entrega.arquivo_path) {
+                const { data: urlData } = await falaDb.storage
+                    .from("audios-alunos")
+                    .createSignedUrl(entrega.arquivo_path, 3600);
+                signedAudioUrl = urlData?.signedUrl || "";
+            }
+
+            const row = document.createElement("div");
+            row.className = "p-5 space-y-2.5 hover:bg-alabaster/30 transition-colors";
+            row.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="bg-deepBlue text-white text-[10px] font-black px-2.5 py-0.5 rounded uppercase">${esc(nomeAluno)}</span>
+                        <span class="font-bold text-deepBlue">${esc(tituloTarefa)}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] text-darkSlate/50">${esc(dataFmt)}</span>
+                        <button type="button" class="btn-editar-feedback bg-alabaster hover:bg-softSand/60 text-deepBlue border border-softSand text-[10px] font-bold px-3 py-1 rounded-xl uppercase">
+                            Editar
+                        </button>
+                    </div>
+                </div>
+                ${signedAudioUrl ? `<audio controls preload="metadata" src="${esc(signedAudioUrl)}" class="h-9 max-w-[280px]"></audio>` : ""}
+                ${entrega.resposta_texto ? `<p class="text-[11px] text-darkSlate/65 italic">Aluno: "${esc(entrega.resposta_texto)}"</p>` : ""}
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 text-xs text-deepBlue leading-relaxed whitespace-pre-line">
+                    <span class="block text-[9px] font-black uppercase text-emerald-700 tracking-wider mb-1">Seu Feedback Enviado</span>
+                    ${esc(entrega.feedback_professor || "")}
+                </div>
+            `;
+
+            row.querySelector(".btn-editar-feedback")?.addEventListener("click", () => {
+                abrirModalCorrecao(entrega, nomeAluno, tituloTarefa);
+            });
+            container.appendChild(row);
+        }
+    }
+
     function abrirModalCorrecao(entrega, nomeAluno, tituloTarefa) {
         entregaSelecionadaModal = entrega;
         document.getElementById("titulo-modal-correcao").textContent = `Feedback: ${nomeAluno.toUpperCase()}`;
         document.getElementById("subtitulo-modal-correcao").textContent = `Atividade: ${tituloTarefa}`;
+        document.getElementById("campo-feedback-pedagogico").value = entrega.feedback_professor || "";
 
         const boxNota = document.getElementById("box-nota-aluno-modal");
         if (entrega.resposta_texto) {
