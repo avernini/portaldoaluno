@@ -318,8 +318,16 @@
         const containerRadar = document.getElementById("lista-alertas-radar");
         const kpiHoje = document.getElementById("card-aulas-hoje-total");
 
+        const extrairMinutosHorario = (str) => {
+            const m = String(str || "").match(/(\d{1,2}):(\d{2})/);
+            if (!m) return 9999;
+            return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+        };
+
         const diaAtual = new Date().getDay();
-        const alunosHoje = alunosAtivos.filter((a) => FalaCore.extrairDiasSemana(a.horario_fixo).includes(diaAtual));
+        const alunosHoje = alunosAtivos
+            .filter((a) => FalaCore.extrairDiasSemana(a.horario_fixo).includes(diaAtual))
+            .sort((a, b) => extrairMinutosHorario(a.horario_fixo) - extrairMinutosHorario(b.horario_fixo));
         kpiHoje.textContent = String(alunosHoje.length).padStart(2, "0");
 
         containerHoje.innerHTML = "";
@@ -604,14 +612,15 @@
             const itensDia = [];
 
             alunosComHora.forEach((item) => {
-                itensDia.push({ tipo: "aluno", horaTexto: item.horaTexto, aluno: item.aluno });
+                itensDia.push({ tipo: "aluno", horaTexto: item.horaTexto, mins: item.mins ?? 9999, aluno: item.aluno });
             });
 
             eventosDoDia.forEach((ev) => {
-                itensDia.push({ tipo: "gcal", horaTexto: ev.horaTexto, ev });
+                const evMins = paraMinutos(ev.horaTexto);
+                itensDia.push({ tipo: "gcal", horaTexto: ev.horaTexto, mins: evMins ?? -1, ev });
             });
 
-            itensDia.sort((x, y) => String(x.horaTexto).localeCompare(String(y.horaTexto)));
+            itensDia.sort((x, y) => x.mins - y.mins);
 
             if (itensDia.length === 0) {
                 body.innerHTML = `<div class="flex-1 flex items-center justify-center text-center p-4"><span class="text-[11px] text-darkSlate/35 font-medium">Horário livre</span></div>`;
