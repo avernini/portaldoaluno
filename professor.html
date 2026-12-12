@@ -265,6 +265,9 @@
                             </h2>
                             <p class="text-[11px] text-darkSlate/65 mt-0.5">Meses com 5 semanas reservam a 5ª ocorrência no Banco de Férias. Feriados e recessos estendem o calendário automaticamente até completar as aulas contratadas.</p>
                         </div>
+                        <button type="button" id="btn-exportar-pdf-aulas" class="hidden self-start sm:self-center bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-[10px] px-4 py-2.5 rounded-xl uppercase tracking-wider items-center gap-1.5 shrink-0 transition-colors">
+                            <i class="ph ph-file-pdf-bold text-sm text-terracotta"></i> Exportar PDF
+                        </button>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
@@ -914,8 +917,35 @@
         </div>
     </div>
 
+    <!-- MODAL 5: CONFIRMAR GERAÇÃO DE NOVO CRONOGRAMA -->
+    <div id="modal-confirmar-geracao-prog" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-[999]">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 text-darkSlate shadow-2xl">
+            <div class="flex items-center justify-between border-b border-softSand pb-3">
+                <div>
+                    <h3 class="font-montserrat text-base font-black uppercase tracking-wide text-deepBlue">Aluno Já Possui Aulas</h3>
+                    <p id="subtitulo-modal-geracao-prog" class="text-xs text-darkSlate/60 mt-0.5"></p>
+                </div>
+                <button type="button" id="btn-fechar-modal-geracao-prog" class="text-darkSlate/40 hover:text-darkSlate p-1">
+                    <i class="ph ph-x-bold text-lg"></i>
+                </button>
+            </div>
+            <p id="resumo-modal-geracao-prog" class="text-xs text-darkSlate/80 bg-alabaster border border-softSand rounded-2xl p-3.5 leading-relaxed"></p>
+            <div class="space-y-2.5">
+                <button type="button" id="btn-prog-manter-historico" class="w-full bg-deepBlue hover:bg-darkSlate text-white font-montserrat font-black text-xs py-3.5 px-4 rounded-xl uppercase tracking-wider">
+                    Manter Dadas / Faltas / Reagendadas e Gerar Restantes
+                </button>
+                <button type="button" id="btn-prog-gerar-zero" class="w-full bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-montserrat font-bold text-xs py-3 px-4 rounded-xl uppercase tracking-wider transition-colors">
+                    Apagar Tudo e Gerar Totalmente do Zero
+                </button>
+                <button type="button" id="btn-prog-cancelar-geracao" class="w-full bg-alabaster text-darkSlate font-semibold text-xs py-2.5 rounded-xl uppercase border border-softSand">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/professor.js?v=14"></script>
+    <script src="js/professor.js?v=15"></script>
 </body>
 </html>

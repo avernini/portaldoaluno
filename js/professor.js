@@ -21,6 +21,8 @@
     let cacheAlertasOperacionais = [];
     let cacheNotificacoesAtivasProf = [];
     let cacheEventosGcalSemana = [];
+    let cacheProgramacaoAtual = [];
+    let contextoGeracaoPendente = null;
     let gcalTokenClient = null;
     let entregaSelecionadaModal = null;
     let alunoSelecionadoDiario = null;
@@ -244,6 +246,11 @@
         document.getElementById("btn-sincronizar-gcal")?.addEventListener("click", () => carregarEventosGoogleCalendarAutomatico(true));
         document.getElementById("select-aluno-programacao")?.addEventListener("change", carregarProgramacaoAluno);
         document.getElementById("btn-gerar-programacao")?.addEventListener("click", gerarProgramacao4Semanas);
+        document.getElementById("btn-exportar-pdf-aulas")?.addEventListener("click", exportarRelatorioAulasPdf);
+        document.getElementById("btn-fechar-modal-geracao-prog")?.addEventListener("click", fecharModalGeracaoProg);
+        document.getElementById("btn-prog-cancelar-geracao")?.addEventListener("click", fecharModalGeracaoProg);
+        document.getElementById("btn-prog-manter-historico")?.addEventListener("click", () => confirmarModoGeracaoProg("manter"));
+        document.getElementById("btn-prog-gerar-zero")?.addEventListener("click", () => confirmarModoGeracaoProg("zero"));
         document.getElementById("btn-salvar-recessos")?.addEventListener("click", salvarRecessosProfessor);
         document.getElementById("btn-aplicar-recessos-existentes")?.addEventListener("click", aplicarRecessosAulasExistentes);
         document.getElementById("btn-fechar-modal-credito")?.addEventListener("click", fecharModalCredito);
@@ -2518,11 +2525,18 @@
         if (!tbody) return;
 
         if (!alunoId) {
+            cacheProgramacaoAtual = [];
             resumo?.classList.add("hidden");
             resumo?.classList.remove("grid");
+            document.getElementById("btn-exportar-pdf-aulas")?.classList.add("hidden");
+            document.getElementById("btn-exportar-pdf-aulas")?.classList.remove("inline-flex");
             tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-darkSlate/45">Selecione um aluno acima para ver ou gerar a programação de aulas.</td></tr>`;
             return;
         }
+
+        const btnPdf = document.getElementById("btn-exportar-pdf-aulas");
+        btnPdf?.classList.remove("hidden");
+        btnPdf?.classList.add("inline-flex");
 
         const alunoSelecionado = cacheAlunos.find((a) => a.id === alunoId);
         const inputMeta = document.getElementById("prog-meta-aulas");
@@ -2542,6 +2556,7 @@
         }
 
         const lista = aulas || [];
+        cacheProgramacaoAtual = lista;
         const ehFeriadoRow = (a) => a.status === "recesso_ferias" && (a.resumo || "").startsWith("Feriado");
         const statusContaAulaDada = (s) => s === "realizada" || s === "falta";
         const realizadas = lista.filter((a) => statusContaAulaDada(a.status)).length;
@@ -2679,6 +2694,22 @@
         });
     }
 
+    function fecharModalGeracaoProg() {
+        document.getElementById("modal-confirmar-geracao-prog")?.classList.add("hidden");
+        contextoGeracaoPendente = null;
+    }
+
+    async function confirmarModoGeracaoProg(modo) {
+        if (!contextoGeracaoPendente) return;
+        if (modo === "zero") {
+            const ok = confirm("Tem certeza que deseja apagar TODAS as aulas atuais deste aluno (inclusive dadas, faltas e reagendadas) e gerar do zero?");
+            if (!ok) return;
+        }
+        const ctx = contextoGeracaoPendente;
+        fecharModalGeracaoProg();
+        await executarGeracaoProgramacao(modo, ctx);
+    }
+
     async function gerarProgramacao4Semanas() {
         const alunoId = document.getElementById("select-aluno-programacao")?.value;
         const dataInicioStr = FalaCore.dataBrParaIso(document.getElementById("prog-data-inicio")?.value || "");
@@ -2700,11 +2731,56 @@
         const hrs = horaMatch ? parseInt(horaMatch[1], 10) : 9;
         const mins = horaMatch ? parseInt(horaMatch[2], 10) : 0;
 
-        // Busca datas já cadastradas para não duplicar e contar aulas efetivas já garantidas
+        const { data: existentes } = await falaDb.from("aulas").select("id, data_hora, status").eq("aluno_id", alunoId);
+        const listaExistentes = existentes || [];
+        const ctx = { alunoId, aluno, dataInicioStr, metaAulas, diasSemana, hrs, mins };
+
+        if (listaExistentes.length === 0) {
+            await executarGeracaoProgramacao("zero", ctx);
+            return;
+        }
+
+        const preservadas = listaExistentes.filter((a) =>
+            ["realizada", "falta", "remarcada", "reposicao", "cancelada"].includes(a.status)
+        ).length;
+        const futurasEditaveis = listaExistentes.length - preservadas;
+
+        contextoGeracaoPendente = ctx;
+        const nomeAluno = aluno.nome || aluno.email || "Aluno";
+        document.getElementById("subtitulo-modal-geracao-prog").textContent = `${nomeAluno} • Meta: ${metaAulas} aulas`;
+        document.getElementById("resumo-modal-geracao-prog").textContent =
+            `Este aluno já possui ${listaExistentes.length} registro(s) (${preservadas} dada(s)/falta(s)/reagendada(s) e ${futurasEditaveis} agendada(s)/recesso). Como deseja gerar o novo cronograma?`;
+        document.getElementById("modal-confirmar-geracao-prog")?.classList.remove("hidden");
+    }
+
+    async function executarGeracaoProgramacao(modo, ctx) {
+        const { alunoId, dataInicioStr, metaAulas, diasSemana, hrs, mins } = ctx;
+        const [anoIni, mesIni, diaIni] = dataInicioStr.split("-").map((n) => parseInt(n, 10));
+        const dataCorteInicio = new Date(anoIni, mesIni - 1, diaIni, 0, 0, 0, 0);
+
+        if (modo === "zero") {
+            const { error: delAllErr } = await falaDb.from("aulas").delete().eq("aluno_id", alunoId);
+            if (delAllErr) {
+                FalaCore.mostrarToast("Erro ao limpar programação anterior.", "erro");
+                return;
+            }
+        } else if (modo === "manter") {
+            const { error: delFutErr } = await falaDb
+                .from("aulas")
+                .delete()
+                .eq("aluno_id", alunoId)
+                .in("status", ["agendada", "ferias_credito", "recesso_ferias"])
+                .gte("data_hora", dataCorteInicio.toISOString());
+            if (delFutErr) {
+                FalaCore.mostrarToast("Erro ao atualizar aulas futuras.", "erro");
+                return;
+            }
+        }
+
         const { data: existentes } = await falaDb.from("aulas").select("data_hora, status").eq("aluno_id", alunoId);
         const datasExistentes = new Set();
         let efetivasTotal = 0;
-        const statusEfetivos = new Set(["agendada", "realizada", "reposicao"]);
+        const statusEfetivos = new Set(["agendada", "realizada", "reposicao", "falta", "ferias_credito"]);
         (existentes || []).forEach((x) => {
             const d = new Date(x.data_hora);
             datasExistentes.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
@@ -2712,14 +2788,13 @@
         });
 
         if (efetivasTotal >= metaAulas) {
-            FalaCore.mostrarToast(`Este aluno já possui ${efetivasTotal} aula(s) efetiva(s) para o pacote de ${metaAulas}.`, "aviso");
+            FalaCore.mostrarToast(`O histórico mantido já soma ${efetivasTotal} aula(s) para o pacote de ${metaAulas}.`, "aviso");
+            await carregarProgramacaoAluno();
             return;
         }
 
         const recessos = obterConfigRecessos(false);
-        const [anoIni, mesIni, diaIni] = dataInicioStr.split("-").map((n) => parseInt(n, 10));
         const cursor = new Date(anoIni, mesIni - 1, 1, hrs, mins, 0, 0);
-        const dataCorteInicio = new Date(anoIni, mesIni - 1, diaIni, 0, 0, 0, 0);
         const dataLimiteSeguranca = new Date(anoIni, mesIni - 1 + 24, 0, 23, 59, 59, 999);
 
         const contagemMesDia = new Map();
@@ -2764,6 +2839,7 @@
 
         if (novasAulas.length === 0) {
             FalaCore.mostrarToast("Todas as datas necessárias já estão geradas.", "aviso");
+            await carregarProgramacaoAluno();
             return;
         }
 
@@ -2778,6 +2854,122 @@
         const qtdRecesso = novasAulas.filter((a) => a.status === "recesso_ferias").length;
         FalaCore.mostrarToast(`${qtdAgendadas} aula(s) agendada(s) gerada(s) (${qtdQuinta} de 5ª semana e ${qtdRecesso} feriado/recesso)!`);
         await carregarProgramacaoAluno();
+    }
+
+    function exportarRelatorioAulasPdf() {
+        const alunoId = document.getElementById("select-aluno-programacao")?.value;
+        const aluno = cacheAlunos.find((a) => a.id === alunoId);
+        if (!alunoId || !aluno) {
+            FalaCore.mostrarToast("Selecione um aluno primeiro.", "aviso");
+            return;
+        }
+        if (cacheProgramacaoAtual.length === 0) {
+            FalaCore.mostrarToast("Este aluno não possui aulas geradas para exportar.", "aviso");
+            return;
+        }
+
+        const mapaStatusLabel = {
+            agendada: "Agendada",
+            realizada: "Realizada (Aula Dada)",
+            falta: "Falta",
+            remarcada: "Remarcada",
+            reposicao: "Reposição",
+            ferias_credito: "5ª Semana",
+            recesso_ferias: "Recesso / Férias",
+            cancelada: "Cancelada"
+        };
+        const statusNumerados = new Set(["agendada", "realizada", "reposicao", "falta", "ferias_credito"]);
+        let seq = 0;
+
+        const linhasHtml = cacheProgramacaoAtual.map((aula) => {
+            const dt = new Date(aula.data_hora);
+            const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+            const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            const ehFeriado = aula.status === "recesso_ferias" && (aula.resumo || "").startsWith("Feriado");
+
+            const conta = statusNumerados.has(aula.status);
+            if (conta) seq++;
+            const numTxt = conta ? `Aula ${String(seq).padStart(2, "0")}` : "—";
+
+            const regraTxt = ehFeriado
+                ? "Feriado"
+                : aula.status === "reposicao"
+                    ? "Reposição"
+                    : aula.eh_quinta_semana
+                        ? "5ª Semana"
+                        : "4 Semanas";
+
+            const statusTxt = ehFeriado ? "Feriado" : (mapaStatusLabel[aula.status] || aula.status);
+            const obsTxt = [aula.resumo, aula.motivo_cancelamento ? `Motivo: ${aula.motivo_cancelamento}` : ""].filter(Boolean).join(" • ");
+
+            return `
+                <tr class="${ehFeriado ? "feriado" : aula.status === "realizada" ? "dada" : ""}">
+                    <td><strong>${esc(numTxt)}</strong></td>
+                    <td>${esc(dataFmt)} • ${esc(horaFmt)}</td>
+                    <td>${esc(regraTxt)}</td>
+                    <td>${esc(statusTxt)}</td>
+                    <td>${esc(obsTxt || "—")}</td>
+                </tr>
+            `;
+        }).join("");
+
+        const dadas = cacheProgramacaoAtual.filter((a) => a.status === "realizada" || a.status === "falta").length;
+        const restantes = cacheProgramacaoAtual.filter((a) => a.status === "agendada" || a.status === "reposicao" || a.status === "ferias_credito").length;
+        const hojeBr = FalaCore.hojeBrLocal();
+
+        const htmlDoc = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Relatório de Aulas - ${esc(aluno.nome || aluno.email)}</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #202B33; margin: 28px; background: #fff; }
+  .header { background: #0B2230; color: #fff; padding: 18px 22px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .brand { font-weight: 900; letter-spacing: 2px; font-size: 18px; }
+  .brand span { color: #D95A36; }
+  .meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+  .card { background: #F7F4EE; border: 1px solid #E8E2D5; border-radius: 10px; padding: 10px 12px; }
+  .card small { display: block; font-size: 10px; text-transform: uppercase; color: #64748B; font-weight: bold; }
+  .card strong { font-size: 14px; color: #0B2230; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+  th { background: #0B2230; color: #fff; text-align: left; padding: 9px 10px; font-size: 10px; text-transform: uppercase; }
+  td { border-bottom: 1px solid #E8E2D5; padding: 8px 10px; }
+  tr.dada { background: #ECFDF5; }
+  tr.feriado { background: #FFF1F2; color: #BE123C; font-weight: bold; }
+  .acoes { margin-bottom: 14px; text-align: right; }
+  .btn-print { background: #D95A36; color: #fff; border: 0; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+  @media print { .acoes { display: none; } body { margin: 12px; } }
+</style>
+</head>
+<body>
+  <div class="acoes"><button class="btn-print" onclick="window.print()">Salvar como PDF / Imprimir</button></div>
+  <div class="header">
+    <div>
+      <div class="brand">MÉTODO <span>FALA</span></div>
+      <div style="font-size:12px; opacity:0.85; margin-top:4px;">Relatório de Programação e Frequência de Aulas</div>
+    </div>
+    <div style="text-align:right; font-size:11px;">Emitido em ${esc(hojeBr)}</div>
+  </div>
+  <div class="meta">
+    <div class="card"><small>Aluno(a)</small><strong>${esc(aluno.nome || aluno.email)}</strong></div>
+    <div class="card"><small>Nível / Horário</small><strong>${esc(aluno.nivel_cefr || "A1")} • ${esc(aluno.horario_fixo || "—")}</strong></div>
+    <div class="card"><small>Aulas Dadas / Faltas</small><strong>${dadas}</strong></div>
+    <div class="card"><small>Aulas Restantes</small><strong>${restantes}</strong></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Data &amp; Hora</th><th>Regra</th><th>Status</th><th>Observação</th></tr>
+    </thead>
+    <tbody>${linhasHtml}</tbody>
+  </table>
+  <script>setTimeout(() => window.print(), 300);</script>
+</body>
+</html>`;
+
+        const blob = new Blob([htmlDoc], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank", "noopener,noreferrer");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
     }
 
     function calcularPascoa(ano) {
