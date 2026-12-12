@@ -1194,24 +1194,51 @@
         const a = alunoSelecionadoDiario;
 
         try {
+            const novasAulas = (Number(a.aulas_concluidas) || 0) + 1;
+            const novoStatusAula = presente ? "realizada" : "falta";
+
+            // Se já houver aula agendada/reposição para hoje na programação, atualiza ela em vez de duplicar
+            const inicioHoje = new Date();
+            inicioHoje.setHours(0, 0, 0, 0);
+            const fimHoje = new Date();
+            fimHoje.setHours(23, 59, 59, 999);
+
+            const { data: aulaHoje } = await falaDb
+                .from("aulas")
+                .select("id")
+                .eq("aluno_id", a.id)
+                .in("status", ["agendada", "reposicao"])
+                .gte("data_hora", inicioHoje.toISOString())
+                .lte("data_hora", fimHoje.toISOString())
+                .order("data_hora", { ascending: true })
+                .limit(1)
+                .maybeSingle();
+
+            const opAula = aulaHoje?.id
+                ? falaDb.from("aulas").update({ status: novoStatusAula }).eq("id", aulaHoje.id)
+                : falaDb.from("aulas").insert([{ aluno_id: a.id, data_hora: new Date().toISOString(), status: novoStatusAula }]);
+
             if (presente) {
-                const novasAulas = (Number(a.aulas_concluidas) || 0) + 1;
                 await Promise.all([
                     falaDb.from("perfis").update({ aulas_concluidas: novasAulas }).eq("id", a.id),
                     falaDb.from("gestao_alunos").upsert([{ aluno_id: a.id, faltas_seguidas: 0, atualizado_em: new Date().toISOString() }], { onConflict: "aluno_id" }),
-                    falaDb.from("aulas").insert([{ aluno_id: a.id, data_hora: new Date().toISOString(), status: "realizada" }])
+                    opAula
                 ]);
                 FalaCore.mostrarToast("+1 aula concluída registrada!");
             } else {
                 const novasFaltas = (Number(a.faltas_seguidas) || 0) + 1;
                 await Promise.all([
+                    falaDb.from("perfis").update({ aulas_concluidas: novasAulas }).eq("id", a.id),
                     falaDb.from("gestao_alunos").upsert([{ aluno_id: a.id, faltas_seguidas: novasFaltas, atualizado_em: new Date().toISOString() }], { onConflict: "aluno_id" }),
-                    falaDb.from("aulas").insert([{ aluno_id: a.id, data_hora: new Date().toISOString(), status: "falta" }])
+                    opAula
                 ]);
-                FalaCore.mostrarToast("Falta registrada no prontuário.", "aviso");
+                FalaCore.mostrarToast("Falta registrada e contabilizada como aula dada (+1)!", "aviso");
             }
             fecharModalDiario();
             await carregarAlunosEConvites();
+            if (document.getElementById("select-aluno-programacao")?.value === a.id) {
+                await carregarProgramacaoAluno();
+            }
         } catch {
             FalaCore.mostrarToast("Erro ao registrar frequência.", "erro");
         }
@@ -2515,7 +2542,8 @@
         }
 
         const lista = aulas || [];
-        const realizadas = lista.filter((a) => a.status === "realizada").length;
+        const statusContaAulaDada = (s) => s === "realizada" || s === "falta";
+        const realizadas = lista.filter((a) => statusContaAulaDada(a.status)).length;
         const agendadas = lista.filter((a) => a.status === "agendada" || a.status === "reposicao").length;
         const feriasGerado = lista.filter((a) => a.status === "ferias_credito").length;
         const feriasUsado = lista.filter((a) => a.status === "recesso_ferias").length;
@@ -2558,8 +2586,10 @@
                 return;
             }
 
-            if (statusAnterior !== novoStatus && (novoStatus === "realizada" || statusAnterior === "realizada")) {
-                const delta = novoStatus === "realizada" ? 1 : -1;
+            const contavaAntes = statusContaAulaDada(statusAnterior);
+            const contaAgora = statusContaAulaDada(novoStatus);
+            if (contavaAntes !== contaAgora) {
+                const delta = contaAgora ? 1 : -1;
                 const atualConcluidas = Math.max(0, Number(alunoSelecionado?.aulas_concluidas) || 0);
                 const novoTotalConcluidas = Math.max(0, atualConcluidas + delta);
                 await falaDb.from("perfis").update({ aulas_concluidas: novoTotalConcluidas }).eq("id", alunoId);
