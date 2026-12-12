@@ -2515,6 +2515,7 @@
         }
 
         const lista = aulas || [];
+        const realizadas = lista.filter((a) => a.status === "realizada").length;
         const agendadas = lista.filter((a) => a.status === "agendada" || a.status === "reposicao").length;
         const feriasGerado = lista.filter((a) => a.status === "ferias_credito").length;
         const feriasUsado = lista.filter((a) => a.status === "recesso_ferias").length;
@@ -2523,7 +2524,7 @@
         if (resumo) {
             resumo.classList.remove("hidden");
             resumo.classList.add("grid");
-            document.getElementById("prog-kpi-agendadas").textContent = String(agendadas);
+            document.getElementById("prog-kpi-agendadas").textContent = `${realizadas} dadas • ${agendadas} rest.`;
             document.getElementById("prog-kpi-ferias-gerado").textContent = String(feriasGerado);
             document.getElementById("prog-kpi-ferias-usado").textContent = String(feriasUsado);
             document.getElementById("prog-kpi-ferias-saldo").textContent = String(feriasSaldo);
@@ -2537,7 +2538,7 @@
 
         const opcoesStatus = [
             { val: "agendada", label: "Agendada" },
-            { val: "realizada", label: "Realizada" },
+            { val: "realizada", label: "Realizada (Aula Dada)" },
             { val: "falta", label: "Falta" },
             { val: "remarcada", label: "Remarcada (Crédito)" },
             { val: "reposicao", label: "Reposição" },
@@ -2546,22 +2547,61 @@
             { val: "cancelada", label: "Cancelada" }
         ];
 
+        const statusNumerados = new Set(["agendada", "realizada", "reposicao", "falta"]);
+        let numeroAulaSeq = 0;
+
+        const atualizarStatusAulaProg = async (aulaObj, novoStatus) => {
+            const statusAnterior = aulaObj.status;
+            const { error: upErr } = await falaDb.from("aulas").update({ status: novoStatus }).eq("id", aulaObj.id);
+            if (upErr) {
+                FalaCore.mostrarToast("Erro ao alterar status.", "erro");
+                return;
+            }
+
+            if (statusAnterior !== novoStatus && (novoStatus === "realizada" || statusAnterior === "realizada")) {
+                const delta = novoStatus === "realizada" ? 1 : -1;
+                const atualConcluidas = Math.max(0, Number(alunoSelecionado?.aulas_concluidas) || 0);
+                const novoTotalConcluidas = Math.max(0, atualConcluidas + delta);
+                await falaDb.from("perfis").update({ aulas_concluidas: novoTotalConcluidas }).eq("id", alunoId);
+                if (alunoSelecionado) alunoSelecionado.aulas_concluidas = novoTotalConcluidas;
+                await carregarAlunosEConvites();
+            }
+
+            FalaCore.mostrarToast(novoStatus === "realizada" ? "Aula marcada como dada!" : "Status atualizado!");
+            await carregarProgramacaoAluno();
+        };
+
         lista.forEach((aula) => {
             const dt = new Date(aula.data_hora);
             const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
             const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
+            const contaNoPacote = statusNumerados.has(aula.status);
+            if (contaNoPacote) numeroAulaSeq++;
+            const badgeNum = contaNoPacote
+                ? `<span class="inline-block bg-deepBlue text-white text-[10px] font-black px-2 py-0.5 rounded-md mr-1.5 uppercase">Aula ${String(numeroAulaSeq).padStart(2, "0")}</span>`
+                : `<span class="inline-block bg-slate-200 text-slate-600 text-[9px] font-bold px-2 py-0.5 rounded-md mr-1.5 uppercase">—</span>`;
+
+            const podeMarcarDada = aula.status === "agendada" || aula.status === "reposicao";
+
             const tr = document.createElement("tr");
-            tr.className = aula.eh_quinta_semana ? "bg-amber-50/50" : "hover:bg-alabaster/40";
+            tr.className = aula.status === "realizada"
+                ? "bg-emerald-50/40"
+                : aula.eh_quinta_semana
+                    ? "bg-amber-50/50"
+                    : "hover:bg-alabaster/40";
             tr.innerHTML = `
                 <td class="p-3.5 font-bold text-deepBlue capitalize">
-                    ${esc(dataFmt)} • <span class="text-terracotta">${esc(horaFmt)}</span>
-                    ${aula.motivo_cancelamento ? `<p class="text-[10px] font-normal text-darkSlate/65 normal-case mt-0.5">Motivo: ${esc(aula.motivo_cancelamento)}</p>` : ""}
+                    ${badgeNum}${esc(dataFmt)} • <span class="text-terracotta">${esc(horaFmt)}</span>
+                    ${aula.resumo ? `<p class="text-[10px] font-normal text-darkSlate/60 normal-case mt-0.5">${esc(aula.resumo)}</p>` : ""}
+                    ${aula.motivo_cancelamento ? `<p class="text-[10px] font-normal text-rose-700 normal-case mt-0.5">Motivo: ${esc(aula.motivo_cancelamento)}</p>` : ""}
                 </td>
                 <td class="p-3.5">
-                    ${aula.eh_quinta_semana
-                        ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">5ª Semana</span>`
-                        : `<span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">4 Semanas</span>`
+                    ${aula.status === "reposicao"
+                        ? `<span class="bg-indigo-100 text-indigo-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Reposição</span>`
+                        : aula.eh_quinta_semana
+                            ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">5ª Semana</span>`
+                            : `<span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">4 Semanas</span>`
                     }
                 </td>
                 <td class="p-3.5">
@@ -2570,21 +2610,26 @@
                     </select>
                 </td>
                 <td class="p-3.5 text-center">
-                    <button type="button" class="btn-del-prog text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg" title="Remover data">
-                        <i class="ph ph-trash-bold text-sm"></i>
-                    </button>
+                    <div class="inline-flex items-center gap-1.5">
+                        ${podeMarcarDada
+                            ? `<button type="button" class="btn-aula-dada bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black px-2.5 py-1.5 rounded-lg uppercase tracking-wider flex items-center gap-1" title="Marcar como aula dada">
+                                <i class="ph ph-check-bold"></i> Aula Dada
+                               </button>`
+                            : ""
+                        }
+                        <button type="button" class="btn-del-prog text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg" title="Remover data">
+                            <i class="ph ph-trash-bold text-sm"></i>
+                        </button>
+                    </div>
                 </td>
             `;
 
-            tr.querySelector(".sel-status-prog")?.addEventListener("change", async (e) => {
-                const novoStatus = e.target.value;
-                const { error: upErr } = await falaDb.from("aulas").update({ status: novoStatus }).eq("id", aula.id);
-                if (upErr) {
-                    FalaCore.mostrarToast("Erro ao alterar status.", "erro");
-                } else {
-                    FalaCore.mostrarToast("Status atualizado!");
-                    await carregarProgramacaoAluno();
-                }
+            tr.querySelector(".sel-status-prog")?.addEventListener("change", (e) => {
+                atualizarStatusAulaProg(aula, e.target.value);
+            });
+
+            tr.querySelector(".btn-aula-dada")?.addEventListener("click", () => {
+                atualizarStatusAulaProg(aula, "realizada");
             });
 
             tr.querySelector(".btn-del-prog")?.addEventListener("click", async () => {
