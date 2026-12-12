@@ -1451,7 +1451,10 @@
             const dt = new Date(aula.data_hora);
             const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
             const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-            const badge = mapaBadges[aula.status] || mapaBadges.agendada;
+            const ehFeriado = aula.status === "recesso_ferias" && (aula.resumo || "").startsWith("Feriado");
+            const badge = ehFeriado
+                ? { txt: "Feriado", cls: "bg-rose-100 text-rose-700 border-rose-200" }
+                : (mapaBadges[aula.status] || mapaBadges.agendada);
 
             const faltaMais3h = (dt.getTime() - agoraMs) >= tresHorasMs;
             const ehFuturaAgendada = aula.status === "agendada" && dt.getTime() > agoraMs;
@@ -1459,11 +1462,12 @@
             const prazoRep = remarcadaSemReposicao ? calcularPrazoReposicao(aula) : null;
 
             const row = document.createElement("div");
-            row.className = "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-softSand bg-alabaster/40";
+            row.className = `flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border ${ehFeriado ? "border-rose-200 bg-rose-50/40" : "border-softSand bg-alabaster/40"}`;
             row.innerHTML = `
                 <div class="flex items-center gap-3 flex-wrap">
                     <span class="text-xs font-black text-deepBlue capitalize">${esc(dataFmt)} • ${esc(horaFmt)}</span>
                     <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}">${esc(badge.txt)}</span>
+                    ${ehFeriado && aula.resumo ? `<span class="text-[10px] font-bold text-rose-600">${esc(aula.resumo)}</span>` : ""}
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     ${ehFuturaAgendada && faltaMais3h && temCredito

@@ -2542,11 +2542,12 @@
         }
 
         const lista = aulas || [];
+        const ehFeriadoRow = (a) => a.status === "recesso_ferias" && (a.resumo || "").startsWith("Feriado");
         const statusContaAulaDada = (s) => s === "realizada" || s === "falta";
         const realizadas = lista.filter((a) => statusContaAulaDada(a.status)).length;
-        const agendadas = lista.filter((a) => a.status === "agendada" || a.status === "reposicao").length;
-        const feriasGerado = lista.filter((a) => a.status === "ferias_credito").length;
-        const feriasUsado = lista.filter((a) => a.status === "recesso_ferias").length;
+        const agendadas = lista.filter((a) => a.status === "agendada" || a.status === "reposicao" || a.status === "ferias_credito").length;
+        const feriasGerado = lista.filter((a) => (a.eh_quinta_semana && a.status !== "recesso_ferias" && a.status !== "cancelada") || a.status === "ferias_credito").length;
+        const feriasUsado = lista.filter((a) => a.status === "recesso_ferias" && !ehFeriadoRow(a)).length;
         const feriasSaldo = Math.max(0, feriasGerado - feriasUsado);
 
         if (resumo) {
@@ -2575,7 +2576,7 @@
             { val: "cancelada", label: "Cancelada" }
         ];
 
-        const statusNumerados = new Set(["agendada", "realizada", "reposicao", "falta"]);
+        const statusNumerados = new Set(["agendada", "realizada", "reposicao", "falta", "ferias_credito"]);
         let numeroAulaSeq = 0;
 
         const atualizarStatusAulaProg = async (aulaObj, novoStatus) => {
@@ -2605,6 +2606,7 @@
             const dt = new Date(aula.data_hora);
             const dataFmt = dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
             const horaFmt = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+            const ehFeriado = ehFeriadoRow(aula);
 
             const contaNoPacote = statusNumerados.has(aula.status);
             if (contaNoPacote) numeroAulaSeq++;
@@ -2612,26 +2614,30 @@
                 ? `<span class="inline-block bg-deepBlue text-white text-[10px] font-black px-2 py-0.5 rounded-md mr-1.5 uppercase">Aula ${String(numeroAulaSeq).padStart(2, "0")}</span>`
                 : `<span class="inline-block bg-slate-200 text-slate-600 text-[9px] font-bold px-2 py-0.5 rounded-md mr-1.5 uppercase">—</span>`;
 
-            const podeMarcarDada = aula.status === "agendada" || aula.status === "reposicao";
+            const podeMarcarDada = aula.status === "agendada" || aula.status === "reposicao" || aula.status === "ferias_credito";
 
             const tr = document.createElement("tr");
-            tr.className = aula.status === "realizada"
-                ? "bg-emerald-50/40"
-                : aula.eh_quinta_semana
-                    ? "bg-amber-50/50"
-                    : "hover:bg-alabaster/40";
+            tr.className = ehFeriado
+                ? "bg-rose-50/50"
+                : aula.status === "realizada"
+                    ? "bg-emerald-50/40"
+                    : aula.eh_quinta_semana
+                        ? "bg-amber-50/50"
+                        : "hover:bg-alabaster/40";
             tr.innerHTML = `
                 <td class="p-3.5 font-bold text-deepBlue capitalize">
                     ${badgeNum}${esc(dataFmt)} • <span class="text-terracotta">${esc(horaFmt)}</span>
-                    ${aula.resumo ? `<p class="text-[10px] font-normal text-darkSlate/60 normal-case mt-0.5">${esc(aula.resumo)}</p>` : ""}
+                    ${aula.resumo ? `<p class="text-[10px] ${ehFeriado ? "font-bold text-rose-600" : "font-normal text-darkSlate/60"} normal-case mt-0.5">${esc(aula.resumo)}</p>` : ""}
                     ${aula.motivo_cancelamento ? `<p class="text-[10px] font-normal text-rose-700 normal-case mt-0.5">Motivo: ${esc(aula.motivo_cancelamento)}</p>` : ""}
                 </td>
                 <td class="p-3.5">
-                    ${aula.status === "reposicao"
-                        ? `<span class="bg-indigo-100 text-indigo-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Reposição</span>`
-                        : aula.eh_quinta_semana
-                            ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">5ª Semana</span>`
-                            : `<span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">4 Semanas</span>`
+                    ${ehFeriado
+                        ? `<span class="bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Feriado</span>`
+                        : aula.status === "reposicao"
+                            ? `<span class="bg-indigo-100 text-indigo-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Reposição</span>`
+                            : aula.eh_quinta_semana
+                                ? `<span class="bg-amber-100 text-amber-800 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">5ª Semana</span>`
+                                : `<span class="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">4 Semanas</span>`
                     }
                 </td>
                 <td class="p-3.5">
@@ -2737,8 +2743,9 @@
                             status = "recesso_ferias";
                             resumo = infoRecesso.motivo;
                         } else if (ehQuinta) {
-                            status = "ferias_credito";
-                            resumo = "5ª semana do mês — Crédito reservado para Banco de Férias";
+                            status = "agendada";
+                            resumo = "5ª semana do mês (crédito Banco de Férias)";
+                            efetivasTotal++;
                         } else {
                             efetivasTotal++;
                         }
@@ -2767,9 +2774,9 @@
         }
 
         const qtdAgendadas = novasAulas.filter((a) => a.status === "agendada").length;
-        const qtdQuinta = novasAulas.filter((a) => a.status === "ferias_credito").length;
+        const qtdQuinta = novasAulas.filter((a) => a.eh_quinta_semana && a.status === "agendada").length;
         const qtdRecesso = novasAulas.filter((a) => a.status === "recesso_ferias").length;
-        FalaCore.mostrarToast(`${qtdAgendadas} aula(s) agendada(s) gerada(s) (+ ${qtdQuinta} de 5ª semana e ${qtdRecesso} de recesso/feriado)!`);
+        FalaCore.mostrarToast(`${qtdAgendadas} aula(s) agendada(s) gerada(s) (${qtdQuinta} de 5ª semana e ${qtdRecesso} feriado/recesso)!`);
         await carregarProgramacaoAluno();
     }
 
