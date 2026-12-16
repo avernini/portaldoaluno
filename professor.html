@@ -550,11 +550,16 @@
 
                 <!-- Tarefas Ativas Postadas pelo Professor -->
                 <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
-                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
+                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex flex-wrap justify-between items-center gap-3">
                         <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
                             <i class="ph ph-list-checks text-base text-terracotta"></i> Tarefas Postadas (Histórico de Envios)
                         </h2>
-                        <span id="badge-total-tarefas-postadas" class="text-[10px] font-black bg-deepBlue text-white px-2.5 py-0.5 rounded-full">0</span>
+                        <div class="flex items-center gap-2.5">
+                            <select id="filtro-aluno-tarefas-postadas" class="text-xs bg-white border border-softSand rounded-xl px-3 py-1.5 font-semibold text-deepBlue">
+                                <option value="todos">Todos os alunos</option>
+                            </select>
+                            <span id="badge-total-tarefas-postadas" class="text-[10px] font-black bg-deepBlue text-white px-2.5 py-0.5 rounded-full">0</span>
+                        </div>
                     </div>
                     <div id="lista-tarefas-postadas-prof" class="divide-y divide-softSand/60 text-xs">
                         <p class="p-6 text-center text-darkSlate/45">Nenhuma tarefa postada ainda.</p>
@@ -587,11 +592,16 @@
 
                 <!-- Histórico de Feedbacks Enviados -->
                 <section class="bg-white border border-softSand rounded-3xl overflow-hidden shadow-xs">
-                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex justify-between items-center">
+                    <div class="p-5 border-b border-softSand bg-alabaster/30 flex flex-wrap justify-between items-center gap-3">
                         <h2 class="font-montserrat text-xs font-black uppercase tracking-wider text-deepBlue flex items-center gap-2">
                             <i class="ph ph-check-circle text-base text-emerald-600"></i> Histórico de Feedbacks Enviados
                         </h2>
-                        <span id="badge-contador-corrigidas" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black px-2.5 py-0.5 rounded-full">0 CORRIGIDAS</span>
+                        <div class="flex items-center gap-2.5">
+                            <select id="filtro-aluno-historico-feedbacks" class="text-xs bg-white border border-softSand rounded-xl px-3 py-1.5 font-semibold text-deepBlue">
+                                <option value="todos">Todos os alunos</option>
+                            </select>
+                            <span id="badge-contador-corrigidas" class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black px-2.5 py-0.5 rounded-full">0 CORRIGIDAS</span>
+                        </div>
                     </div>
                     <div id="lista-historico-feedbacks-prof" class="divide-y divide-softSand/60 text-xs">
                         <p class="p-6 text-center text-darkSlate/45">Nenhum feedback enviado ainda.</p>
@@ -946,6 +956,6 @@
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <script src="js/professor.js?v=15"></script>
+    <script src="js/professor.js?v=16"></script>
 </body>
 </html>

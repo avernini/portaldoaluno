@@ -246,6 +246,8 @@
         document.getElementById("btn-sincronizar-gcal")?.addEventListener("click", () => carregarEventosGoogleCalendarAutomatico(true));
         document.getElementById("select-aluno-programacao")?.addEventListener("change", carregarProgramacaoAluno);
         document.getElementById("btn-gerar-programacao")?.addEventListener("click", gerarProgramacao4Semanas);
+        document.getElementById("filtro-aluno-tarefas-postadas")?.addEventListener("change", carregarTarefasPostadas);
+        document.getElementById("filtro-aluno-historico-feedbacks")?.addEventListener("change", carregarHistoricoFeedbacks);
         document.getElementById("btn-exportar-pdf-aulas")?.addEventListener("click", exportarRelatorioAulasPdf);
         document.getElementById("btn-fechar-modal-geracao-prog")?.addEventListener("click", fecharModalGeracaoProg);
         document.getElementById("btn-prog-cancelar-geracao")?.addEventListener("click", fecharModalGeracaoProg);
@@ -1649,10 +1651,17 @@
         const badge = document.getElementById("badge-total-tarefas-postadas");
         if (!container) return;
 
-        const { data: tarefas, error } = await falaDb
+        const filtroAluno = document.getElementById("filtro-aluno-tarefas-postadas")?.value || "todos";
+        let query = falaDb
             .from("tarefas")
             .select("id, aluno_id, titulo, descricao, prazo, arquivo_path, criado_em, entregas(id, status)")
             .order("criado_em", { ascending: false });
+
+        if (filtroAluno && filtroAluno !== "todos") {
+            query = query.eq("aluno_id", filtroAluno);
+        }
+
+        const { data: tarefas, error } = await query;
 
         if (error) return;
         const lista = tarefas || [];
@@ -1958,12 +1967,19 @@
         const badge = document.getElementById("badge-contador-corrigidas");
         if (!container) return;
 
-        const { data, error } = await falaDb
+        const filtroAluno = document.getElementById("filtro-aluno-historico-feedbacks")?.value || "todos";
+        let query = falaDb
             .from("entregas")
             .select("id, tarefa_id, aluno_id, resposta_texto, arquivo_path, feedback_professor, status, entregue_em, corrigida_em, tarefas(titulo)")
             .eq("status", "corrigida")
             .order("corrigida_em", { ascending: false })
             .limit(30);
+
+        if (filtroAluno && filtroAluno !== "todos") {
+            query = query.eq("aluno_id", filtroAluno);
+        }
+
+        const { data, error } = await query;
 
         if (error) return;
         const lista = data || [];
@@ -1991,7 +2007,7 @@
             let signedAudioUrl = "";
             if (entrega.arquivo_path) {
                 const { data: urlData } = await falaDb.storage
-                    .from("audios-alunos")
+                    .from("entregas")
                     .createSignedUrl(entrega.arquivo_path, 3600);
                 signedAudioUrl = urlData?.signedUrl || "";
             }
@@ -2197,18 +2213,19 @@
             }
         });
 
-        const filtroMat = document.getElementById("filtro-materiais-aluno");
-        if (filtroMat) {
-            const ant = filtroMat.value || "todos";
-            filtroMat.innerHTML = `<option value="todos">Todos os alunos</option>`;
+        ["filtro-materiais-aluno", "filtro-aluno-tarefas-postadas", "filtro-aluno-historico-feedbacks"].forEach((selId) => {
+            const selFiltro = document.getElementById(selId);
+            if (!selFiltro) return;
+            const ant = selFiltro.value || "todos";
+            selFiltro.innerHTML = `<option value="todos">Todos os alunos</option>`;
             alunosAtivos.forEach((a) => {
                 const opt = document.createElement("option");
                 opt.value = a.id;
                 opt.textContent = a.nome || a.email;
-                filtroMat.appendChild(opt);
+                selFiltro.appendChild(opt);
             });
-            filtroMat.value = ant;
-        }
+            selFiltro.value = ant;
+        });
     }
 
     function popularListaLateralChat(alunos) {
