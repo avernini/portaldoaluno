@@ -264,13 +264,13 @@
     // CARREGAMENTO CENTRAL DE DADOS
     // =========================================================================
     async function recarregarDadosPainel() {
+        await carregarAlunosEConvites();
         await Promise.all([
-            carregarAlunosEConvites(),
             carregarEntregasPendentes(),
             carregarTarefasPostadas(),
-            carregarMateriaisPublicados()
+            carregarMateriaisPublicados(),
+            atualizarIndicadoresMensagensNaoLidas()
         ]);
-        await atualizarIndicadoresMensagensNaoLidas();
         carregarEventosGoogleCalendarAutomatico(false);
     }
 
